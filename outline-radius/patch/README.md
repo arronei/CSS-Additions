@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 107/107 proposal tests; web_tests: All 29 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Passed: 299 tests ran as expected, 22 didn't: 22 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 269 tests ran as expected, 23 didn't: 22 of them also fail without the feature. Unsteady: fast/borders/table-borders.html. | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Passed: 270 tests ran as expected (265 passed, 5 didn't), 22 didn't: 22 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 

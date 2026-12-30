@@ -622,95 +622,22 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Regressions
 
-**Not passed**: 269 tests ran as expected, 23 didn't: 22 of them also fail without the feature. Unsteady: fast/borders/table-borders.html.
+**Passed**: 270 tests ran as expected (265 passed, 5 didn't), 22 didn't: 22 of them also fail without the feature.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
-Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 18:39 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), in 2.7 minutes.
 
-292 tests: 264 passed, 5 expected failures, 22 known failures, 1 unsteady.
+292 tests: 265 passed, 5 expected failures, 22 known failures.
 
 ### Didn't pass or didn't run
 
-- `fast/borders/table-borders.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 0 of 300 in plain Chromium. It counts until the next full run passes. Checked December 30, 2026.
-- `fast/borders/border-radius-with-composited-child.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `fast/borders/border-radius-mask-canvas-padding.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000653402105198 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `paint/invalidation/outline/layer-outline-horizontal.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00006AC4021078C8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-split-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00000804021134B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-mask-canvas-with-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000080402112B70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-huge-assert.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000080402103868 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/bidi-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000080402105780 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-mask-canvas-all.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C02107650 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-image-border-radius.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C021036C8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-image-scaled.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C02112458 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/block-mask-overlay-image-outset.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C0210F4E8 URL: about:blank?reset-web-test</pre>
+  - Document 0000607402112F38 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `paint/invalidation/outline/inline-outline-repaint.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -718,87 +645,7 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00006AC40210B0B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/bidi-009a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C02103E60 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/rtl-border-05.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000065340210B440 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/outline-alpha-block.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000065340210FB90 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-percent.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000065340210EDB8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/bidi-012.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000065340210B148 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/outline-alpha-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000065340210EFF8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-mask-canvas-padding.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000653402112598 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/block-mask-overlay-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000653402106EE0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/scaled-border-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000653402108BB8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/borders/border-radius-mask-canvas.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002F8C02109090 URL: about:blank?reset-web-test</pre>
+  - Document 00002C9402103A28 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `paint/invalidation/outline/layer-outline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -806,27 +653,159 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00006AC4021075F8 URL: about:blank?reset-web-test</pre>
+  - Document 00002C9402112A60 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/borders/border-radius-mask-video.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `fast/borders/bidi-009a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
-  [18100:49376:1229/073001.817:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:139] Failed to enum adapter by LUID
-  [18100:49376:1229/073001.817:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:161] Failed to get an adapter by LUID
   There are 1 documents currently alive:
-  - Document 00002F8C02110CB8 URL: about:blank?reset-web-test</pre>
+  - Document 0000395C0210B378 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/borders/border-radius-mask-video-ratio.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
+- `fast/borders/border-radius-huge-assert.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
-  [49140:48292:1229/072925.436:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:139] Failed to enum adapter by LUID
-  [49140:48292:1229/072925.437:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:161] Failed to get an adapter by LUID
   There are 1 documents currently alive:
-  - Document 0000653402110590 URL: about:blank?reset-web-test</pre>
+  - Document 00004CDC0210E7A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-with-composited-child.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC02106F48 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-mask-canvas-all.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC0210EBB0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-percent.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC0210AC80 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/outline-alpha-block.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC021136F8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/block-mask-overlay-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC0210AD48 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-split-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC02103710 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/outline-alpha-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00004CDC0210B600 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `paint/invalidation/outline/layer-outline-horizontal.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002C9402103BC8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-image-scaled.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000607402103700 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/rtl-border-05.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000060740210FFA8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/scaled-border-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000060740210BA90 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-mask-canvas-with-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000607402103878 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/bidi-012.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000060740210B158 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-image-border-radius.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000060740210B0C8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-mask-canvas.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000607402112BE8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/bidi-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000060740210ED80 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/block-mask-overlay-image-outset.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000607402103508 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/borders/border-radius-mask-video-shadow.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -834,7 +813,7 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00002F8C0210D038 URL: about:blank?reset-web-test</pre>
+  - Document 0000607402114768 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/borders/border-image-outset-split-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -842,7 +821,25 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000653402110E10 URL: about:blank?reset-web-test</pre>
+  - Document 00006074021035E0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-mask-video-ratio.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000607402111FC8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/borders/border-radius-mask-video.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  [57532:29948:1230/103737.930:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:139] Failed to enum adapter by LUID
+  [57532:29948:1230/103737.930:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:161] Failed to get an adapter by LUID
+  There are 1 documents currently alive:
+  - Document 000060740210F298 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `paint/invalidation/outline/inline-focus.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -865,272 +862,273 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   </details>
 
-<details markdown="1"><summary>264 passed</summary>
+<details markdown="1"><summary>265 passed</summary>
 
-- `external/wpt/css/css-backgrounds/parsing/background-position-x-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-attachment-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-y-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-shorthand-serialization.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-color-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-attachment-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-repeat-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-repeat-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-clip-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-x-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-color-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-size-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-y-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-attachment-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-y-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-image-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-shorthand.html`
-- `external/wpt/css/css-backgrounds/parsing/background-origin-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-position-x-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/box-shadow-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-clip-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-size-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-image-computed.sub.html`
-- `external/wpt/css/css-backgrounds/parsing/background-origin-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/box-shadow-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-repeat-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-size-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-color-valid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-clip-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/background-image-invalid.html`
-- `external/wpt/css/css-backgrounds/parsing/background-origin-computed.html`
-- `external/wpt/css/css-backgrounds/parsing/box-shadow-valid.html`
-- `fast/borders/outline-negative-start.html`
-- `fast/borders/borderRadiusDashed02.html`
-- `fast/borders/empty-border-radius.html`
-- `fast/borders/border-image-massive-scale.html`
-- `fast/borders/cornerShapeConcaveOutlineOffset.html`
-- `fast/borders/fieldsetBorderRadius.html`
-- `fast/borders/borderRadiusInvalidColor.html`
-- `fast/borders/border-width-percent.html`
-- `fast/borders/borderRadiusArcs01.html`
-- `fast/borders/border-image-repeat-space-horiz.html`
-- `fast/borders/border-radius-groove-01.html`
-- `fast/borders/dashed-1px-with-border-radius.html`
-- `fast/borders/cornerShapeColorJoin05.html`
-- `fast/borders/cornerShapeColorJoin01.html`
-- `fast/borders/borderRadiusSolid02.html`
-- `fast/borders/cornerShapeBorderGreaterThanRadius001.html`
-- `fast/borders/border-image-scaled-gradient.html`
-- `fast/borders/borderShapeDottedShape.html`
-- `fast/borders/border-image-repeat-round.html`
-- `fast/borders/borderRadiusDouble03.html`
-- `fast/borders/borderRadiusDouble09.html`
-- `fast/borders/webkit-border-radius.html`
-- `fast/borders/border-radius-valid-border-clipping.html`
-- `fast/borders/border-image-trumps-radius.html`
-- `fast/borders/border-radius-wide-border-05.html`
-- `fast/borders/cornerShapeOutlineSolid.html`
-- `fast/borders/borderRadiusOutset01.html`
-- `fast/borders/extreme-outline-offset-crash.html`
-- `fast/borders/border-image-rotate-transform.html`
-- `fast/borders/cornerShapeDouble.html`
-- `fast/borders/corner-webexposed.html`
-- `fast/borders/cornerShapeOutlineAuto.html`
-- `fast/borders/mixed-border-styles-radius2.html`
-- `fast/borders/border-radius-circle.html`
-- `fast/borders/cornerShapeOutlineGroove.html`
-- `fast/borders/different-color-borders.html`
-- `fast/borders/rtl-border-01.html`
-- `fast/borders/border-image-reset-by-border-shorthand.html`
-- `fast/borders/borderRadiusSolid03.html`
-- `fast/borders/borderRadiusDouble04.html`
-- `fast/borders/border-radius-with-layer.html`
-- `fast/borders/borderRadiusDouble07.html`
-- `fast/borders/border-image-repeat-space-both.html`
-- `fast/borders/cornerShapeOutlineAuto-offset.html`
-- `fast/borders/border-image-scrambled.html`
-- `fast/borders/border-radius-groove-02.html`
-- `fast/borders/border-image-slice-omission.html`
-- `fast/borders/border-image-width-negative.html`
-- `fast/borders/border-radius-parsing.html`
-- `fast/borders/cornerShapeOutlineNegative.html`
-- `fast/borders/cornerShapeOutlineGreaterThanRadius.html`
-- `fast/borders/border-radius-constraints.html`
-- `fast/borders/border-image-fill-inline-no-border.html`
-- `fast/borders/border-image-outset.html`
-- `fast/borders/transparent-currentcolor-crash.html`
-- `fast/borders/borderRadiusDashed04.html`
-- `fast/borders/border-mixed-alpha.html`
-- `fast/borders/border-radius-child.html`
-- `fast/borders/inline-mask-overlay-image-outset-vertical-rl.html`
-- `fast/borders/borderRadiusSolid04.html`
-- `fast/borders/border-image-repeat-space-non-multiple.html`
-- `fast/borders/rtl-border-03.html`
-- `fast/borders/borderRadiusDotted03.html`
-- `fast/borders/cornerShapeRadiiOverlap001.html`
-- `fast/borders/borderRadiusMultiColors02.html`
-- `fast/borders/mixed-border-styles-radius.html`
-- `fast/borders/cornerShapeOutlineDotted03.html`
-- `fast/borders/border-antialiasing.html`
-- `fast/borders/border-image-repeat.html`
-- `fast/borders/borderRadiusDashed03.html`
-- `fast/borders/inline-mask-overlay-image-outset.html`
-- `fast/borders/borderRadiusMultiColors01.html`
-- `fast/borders/outline-rounded-border.html`
-- `fast/borders/cornerShapeColorJoin09.html`
-- `fast/borders/border-image-width-numbers-computed-style.html`
 - `fast/borders/cornerShapeColorJoin03.html`
+- `fast/borders/mixed-border-styles.html`
+- `fast/borders/rtl-border-01.html`
 - `fast/borders/cornerShapeTriangle.html`
-- `fast/borders/borderShapeDashedPolygon.html`
-- `fast/borders/border-mixed-alpha2.html`
+- `fast/borders/cornerShapeOutlineSolidBevel.html`
+- `fast/borders/border-image-width-negative.html`
+- `fast/borders/border-shadow-large-radius.html`
+- `fast/borders/border-radius-groove-02.html`
+- `fast/borders/border-radius-wide-border-02.html`
+- `fast/borders/mixed-border-styles-radius.html`
+- `fast/borders/borderRadiusDouble04.html`
+- `fast/borders/cornerShapeRadiiOverlap001.html`
+- `fast/borders/cornerShapeOutlineDotted03.html`
+- `fast/borders/borderRadiusMultiColors02.html`
+- `fast/borders/border-box-overflow-crash.html`
+- `fast/borders/cornerShapeOutlineDotted.html`
+- `fast/borders/cornerShapeConcaveShadowSpread.html`
+- `fast/borders/border-radius-wide-border-04.html`
 - `fast/borders/0px-borders-no-line-height.html`
 - `fast/borders/border-radius-inline-flow.html`
-- `fast/borders/border-nearly-zero-alpha-crash.html`
-- `fast/borders/cornerShapeDotted01.html`
-- `fast/borders/borderRadiusSlope.html`
-- `fast/borders/borderRadiusSolid01.html`
-- `fast/borders/borderRadiusDouble05.html`
-- `fast/borders/borderRadiusDashed01.html`
-- `fast/borders/border-radius-inset-outset.html`
-- `fast/borders/cornerShapeRadiiOverlap004.html`
-- `fast/borders/negative-border-width.html`
-- `fast/borders/cornerShapeBorderGreaterThanRadius002.html`
-- `fast/borders/short-border-plus-large-rounded-radii-bleed.html`
-- `fast/borders/thin-dotted-borders.html`
-- `fast/borders/cornerShapeOutlineSolidPartial.html`
-- `fast/borders/border-radius-mask-video-crash.html`
-- `fast/borders/border-inner-bleed.html`
-- `fast/borders/borderRadiusDashed06.html`
-- `fast/borders/border-image-outset-in-shorthand.html`
-- `fast/borders/border-styles-split.html`
-- `fast/borders/border-large-radius-opposite-wide-edge.html`
-- `fast/borders/overflow-hidden-border-radius-force-backing-store.html`
-- `fast/borders/borderRadiusDotted06.html`
-- `fast/borders/border-radius-wide-border-06.html`
-- `fast/borders/border-left-right-same-bottom-different-color.html`
-- `fast/borders/cornerShapeRidge.html`
-- `fast/borders/border-image-scale-transform.html`
-- `fast/borders/border-radius-wide-border-01.html`
-- `fast/borders/border-radius-wide-border-04.html`
-- `fast/borders/border-radius-mask-canvas-with-shadow.html`
-- `fast/borders/border-image-longhand.html`
-- `fast/borders/border-radius-iframe.html`
-- `fast/borders/cornerShapeRadiiOverlap003.html`
-- `fast/borders/border-image-omit-right-slice.html`
-- `fast/borders/border-image-should-not-display.html`
-- `fast/borders/only-one-border-with-width.html`
-- `fast/borders/border-image-01.html`
-- `fast/borders/border-radius-different-width-001-double.html`
-- `fast/borders/border-image-width-rounding.html`
-- `fast/borders/border-radius-different-width-001.html`
-- `fast/borders/border-radius-with-empty-inner-border.html`
-- `fast/borders/borderRadiusDotted05.html`
-- `fast/borders/cornerShapeOutlineDashedBevel.html`
-- `fast/borders/borderRadiusGroove01.html`
-- `fast/borders/cornerShapeOutlineOffset.html`
-- `fast/borders/borderRadiusDotted04.html`
-- `fast/borders/border-shadow-large-radius.html`
-- `fast/borders/cornerShapeOutlineDouble.html`
-- `fast/borders/border-image-fill-no-border.html`
-- `fast/borders/cornerShapeConcaveShadowSpread.html`
-- `fast/borders/cornerShapeColorJoin08.html`
-- `fast/borders/border-radius-complex-inner.html`
-- `fast/borders/borderRadiusGroove02.html`
-- `fast/borders/borderShapeDoublePolygon.html`
-- `fast/borders/border-radii-computed-style-zero-value.html`
-- `fast/borders/borderRadiusDouble02.html`
-- `fast/borders/border-image-outset-split-inline.html`
-- `fast/borders/border-image-width-numbers.html`
-- `fast/borders/borderRadiusDotted02.html`
-- `fast/borders/border-radius-wide-border-02.html`
-- `fast/borders/border-radius-position.html`
-- `fast/borders/border-radius-background-constrained.html`
-- `fast/borders/border-image-svg-zoomed.html`
-- `fast/borders/cornerShapeColorJoin07.html`
-- `fast/borders/rtl-border-04.html`
-- `fast/borders/cornerShapeColorJoin04.html`
-- `fast/borders/border-radius-wide-border-03.html`
-- `fast/borders/border-radius-mask-canvas-border.html`
-- `fast/borders/cornerShapeColorJoin02.html`
-- `fast/borders/cornerShapeRadiiOverlap002.html`
-- `fast/borders/borderRadiusDouble06.html`
-- `fast/borders/borderRadiusDashed05.html`
-- `fast/borders/border-color-visited.html`
-- `fast/borders/border-box-overflow-crash.html`
-- `fast/borders/cornerShapeConcaveShadowOffset.html`
-- `fast/borders/cornerShapeGroove.html`
-- `fast/borders/border-radius-groove-03.html`
-- `fast/borders/rtl-border-02.html`
-- `fast/borders/border-image-slice-rounding.html`
-- `fast/borders/cornerShapeOutlineSolidBevel.html`
+- `fast/borders/border-radius-child.html`
 - `fast/borders/cornerShapeDashed01.html`
-- `fast/borders/cornerShapeSingleRadius.html`
-- `fast/borders/border-radius-with-box-shadow-01.html`
-- `fast/borders/borderRadiusDouble08.html`
-- `fast/borders/border-image-source.html`
-- `fast/borders/borderRadiusAllStylesAllCorners.html`
-- `fast/borders/cornerShapeOutlineDotted02.html`
-- `fast/borders/border-image-parsing-support.html`
-- `fast/borders/border-image-slice-constrained.html`
+- `fast/borders/cornerShapeDotted01.html`
+- `fast/borders/border-radius-with-layer.html`
+- `fast/borders/cornerShapeRidge.html`
+- `fast/borders/border-radius-valid-border-clipping.html`
 - `fast/borders/0px-borders.html`
-- `fast/borders/border-image-side-reduction.html`
-- `fast/borders/border-width-below-1.html`
-- `fast/borders/inline-mask-overlay-image.html`
-- `fast/borders/cornerShapeOutlineDotted.html`
-- `fast/borders/double-1px-border-assert.html`
-- `fast/borders/border-radius-complex-inner-double.html`
-- `fast/borders/borderRadiusDouble01.html`
-- `fast/borders/cornerShapeHyperellipseSmallRadius.html`
-- `fast/borders/border-radius-with-box-shadow.html`
+- `fast/borders/borderRadiusDouble05.html`
+- `fast/borders/borderRadiusAllStylesAllCorners.html`
+- `fast/borders/inline-mask-overlay-image-outset.html`
 - `fast/borders/cornerShapeColorJoin06.html`
-- `fast/borders/borderRadiusInset01.html`
-- `fast/borders/borderRadiusRidge01.html`
-- `fast/borders/border-radius-constraints-double.html`
-- `fast/borders/border-image-inherits-with-border.html`
-- `fast/borders/border-image-slice-parsing-support.html`
-- `fast/borders/cornerShapeTriangle002.html`
-- `fast/borders/mixed-border-styles.html`
-- `fast/borders/borderRadiusDotted01.html`
-- `fast/borders/border-image-slices.html`
+- `fast/borders/overflow-hidden-border-radius-force-backing-store.html`
+- `fast/borders/border-radius-parsing.html`
+- `fast/borders/border-radius-background-constrained.html`
+- `fast/borders/cornerShapeOutlineOffset.html`
+- `fast/borders/border-image-trumps-radius.html`
+- `fast/borders/border-antialiasing.html`
+- `fast/borders/border-width-percent.html`
+- `fast/borders/border-image-repeat-space-both.html`
+- `fast/borders/border-image-outset.html`
+- `fast/borders/border-radius-with-box-shadow.html`
+- `fast/borders/border-image-slice-omission.html`
+- `fast/borders/cornerShapeHyperellipseSmallRadius.html`
+- `fast/borders/corner-webexposed.html`
+- `fast/borders/borderRadiusDotted04.html`
+- `fast/borders/border-radius-complex-inner-double.html`
+- `fast/borders/border-image-fill-no-border.html`
+- `fast/borders/border-nearly-zero-alpha-crash.html`
+- `fast/borders/cornerShapeConcaveOutlineOffset.html`
+- `fast/borders/outline-negative-start.html`
+- `fast/borders/border-image-repeat-space-non-multiple.html`
+- `fast/borders/border-radius-position.html`
+- `fast/borders/cornerShapeRadiiOverlap003.html`
+- `fast/borders/cornerShapeColorJoin05.html`
+- `fast/borders/border-radius-mask-canvas-with-shadow.html`
+- `fast/borders/cornerShapeOutlineNegative.html`
+- `fast/borders/border-image-slice-constrained.html`
+- `fast/borders/short-border-plus-large-rounded-radii-bleed.html`
+- `fast/borders/border-image-should-not-display.html`
+- `fast/borders/border-image-01.html`
+- `fast/borders/border-radius-wide-border-03.html`
+- `fast/borders/border-image-repeat.html`
+- `fast/borders/border-radius-with-box-shadow-01.html`
+- `fast/borders/border-styles-split.html`
+- `fast/borders/borderRadiusSolid02.html`
 - `fast/borders/dotted-border-ajoining-thick.html`
 - `fast/borders/cornerShapeOutlineRidge.html`
-- `paint/invalidation/outline/outline-inset.html`
+- `fast/borders/border-radius-iframe.html`
+- `fast/borders/borderRadiusOutset01.html`
+- `fast/borders/fieldsetBorderRadius.html`
+- `fast/borders/border-image-width-numbers.html`
+- `fast/borders/extreme-outline-offset-crash.html`
+- `fast/borders/border-image-scaled-gradient.html`
+- `fast/borders/cornerShapeColorJoin09.html`
+- `fast/borders/cornerShapeOutlineGreaterThanRadius.html`
+- `fast/borders/borderRadiusDouble02.html`
+- `fast/borders/border-image-fill-inline-no-border.html`
+- `fast/borders/borderRadiusSolid03.html`
+- `fast/borders/rtl-border-02.html`
+- `fast/borders/different-color-borders.html`
+- `fast/borders/borderRadiusDouble06.html`
+- `fast/borders/border-image-reset-by-border-shorthand.html`
+- `fast/borders/border-radius-complex-inner.html`
+- `fast/borders/border-mixed-alpha.html`
+- `fast/borders/cornerShapeSingleRadius.html`
+- `fast/borders/border-radius-constraints-double.html`
+- `fast/borders/cornerShapeColorJoin02.html`
+- `fast/borders/border-inner-bleed.html`
+- `fast/borders/cornerShapeOutlineDouble.html`
+- `fast/borders/inline-mask-overlay-image.html`
+- `fast/borders/borderRadiusDashed01.html`
+- `fast/borders/border-image-outset-in-shorthand.html`
+- `fast/borders/border-image-outset-split-inline.html`
+- `fast/borders/cornerShapeColorJoin01.html`
+- `fast/borders/inline-mask-overlay-image-outset-vertical-rl.html`
+- `fast/borders/border-left-right-same-bottom-different-color.html`
+- `fast/borders/borderRadiusDashed03.html`
+- `fast/borders/borderRadiusArcs01.html`
+- `fast/borders/only-one-border-with-width.html`
+- `fast/borders/border-radius-wide-border-06.html`
+- `fast/borders/border-image-omit-right-slice.html`
+- `fast/borders/cornerShapeBorderGreaterThanRadius002.html`
+- `fast/borders/border-image-longhand.html`
+- `fast/borders/border-width-below-1.html`
+- `fast/borders/cornerShapeRadiiOverlap002.html`
+- `fast/borders/borderRadiusDotted03.html`
+- `fast/borders/borderRadiusDouble09.html`
+- `fast/borders/border-image-scale-transform.html`
+- `fast/borders/cornerShapeOutlineSolid.html`
+- `fast/borders/border-radius-groove-01.html`
+- `fast/borders/cornerShapeOutlineGroove.html`
+- `fast/borders/border-image-inherits-with-border.html`
+- `fast/borders/border-image-rotate-transform.html`
+- `fast/borders/borderRadiusGroove02.html`
+- `fast/borders/border-image-slice-parsing-support.html`
+- `fast/borders/cornerShapeOutlineDotted02.html`
+- `fast/borders/borderRadiusDashed06.html`
+- `fast/borders/border-radius-with-empty-inner-border.html`
+- `fast/borders/borderRadiusRidge01.html`
+- `fast/borders/borderRadiusMultiColors01.html`
+- `fast/borders/webkit-border-radius.html`
+- `fast/borders/borderRadiusDouble01.html`
+- `fast/borders/border-large-radius-opposite-wide-edge.html`
+- `fast/borders/border-image-side-reduction.html`
+- `fast/borders/border-radius-wide-border-01.html`
+- `fast/borders/cornerShapeDouble.html`
+- `fast/borders/outline-rounded-border.html`
+- `fast/borders/cornerShapeOutlineAuto-offset.html`
+- `fast/borders/border-image-parsing-support.html`
+- `fast/borders/cornerShapeColorJoin08.html`
+- `fast/borders/cornerShapeRadiiOverlap004.html`
+- `fast/borders/border-radius-mask-canvas-border.html`
+- `fast/borders/borderShapeDoublePolygon.html`
+- `fast/borders/borderRadiusDashed02.html`
+- `fast/borders/border-image-repeat-round.html`
+- `fast/borders/border-radius-mask-video-crash.html`
+- `fast/borders/cornerShapeOutlineSolidPartial.html`
+- `fast/borders/rtl-border-04.html`
+- `fast/borders/border-radius-groove-03.html`
+- `fast/borders/border-radius-wide-border-05.html`
+- `fast/borders/border-radius-circle.html`
+- `fast/borders/borderRadiusDashed04.html`
+- `fast/borders/border-radius-different-width-001.html`
+- `fast/borders/border-image-width-numbers-computed-style.html`
+- `fast/borders/cornerShapeTriangle002.html`
+- `fast/borders/borderRadiusSlope.html`
+- `fast/borders/border-radius-constraints.html`
+- `fast/borders/border-image-width-rounding.html`
+- `fast/borders/borderRadiusInvalidColor.html`
+- `fast/borders/borderShapeDashedPolygon.html`
+- `fast/borders/borderRadiusGroove01.html`
+- `fast/borders/border-image-repeat-space-horiz.html`
+- `fast/borders/borderRadiusDouble07.html`
+- `fast/borders/border-color-visited.html`
+- `fast/borders/negative-border-width.html`
+- `fast/borders/rtl-border-03.html`
+- `fast/borders/borderRadiusDouble03.html`
+- `fast/borders/cornerShapeConcaveShadowOffset.html`
+- `fast/borders/borderRadiusDouble08.html`
+- `fast/borders/border-image-slice-rounding.html`
+- `fast/borders/table-borders.html`
+- `fast/borders/cornerShapeOutlineAuto.html`
+- `fast/borders/empty-border-radius.html`
+- `fast/borders/cornerShapeBorderGreaterThanRadius001.html`
+- `fast/borders/cornerShapeOutlineDashedBevel.html`
+- `fast/borders/mixed-border-styles-radius2.html`
+- `fast/borders/border-radius-different-width-001-double.html`
+- `fast/borders/borderRadiusDashed05.html`
+- `fast/borders/border-image-massive-scale.html`
+- `fast/borders/borderRadiusDotted05.html`
+- `fast/borders/transparent-currentcolor-crash.html`
+- `fast/borders/borderRadiusSolid01.html`
+- `fast/borders/borderRadiusDotted02.html`
+- `fast/borders/border-image-svg-zoomed.html`
+- `fast/borders/thin-dotted-borders.html`
+- `fast/borders/border-image-scrambled.html`
+- `fast/borders/border-radii-computed-style-zero-value.html`
+- `fast/borders/cornerShapeColorJoin07.html`
+- `fast/borders/border-image-source.html`
+- `fast/borders/border-mixed-alpha2.html`
+- `fast/borders/border-radius-inset-outset.html`
+- `fast/borders/border-image-slices.html`
+- `fast/borders/borderRadiusDotted06.html`
+- `fast/borders/borderRadiusDotted01.html`
+- `fast/borders/borderRadiusInset01.html`
+- `fast/borders/borderShapeDottedShape.html`
+- `fast/borders/double-1px-border-assert.html`
+- `fast/borders/cornerShapeColorJoin04.html`
+- `fast/borders/cornerShapeGroove.html`
+- `fast/borders/dashed-1px-with-border-radius.html`
+- `fast/borders/borderRadiusSolid04.html`
+- `paint/invalidation/outline/border-outline-0.html`
+- `paint/invalidation/outline/outline-change-repaint.html`
+- `paint/invalidation/outline/outline-not-affected-by-descendant.html`
+- `paint/invalidation/outline/outline-repaint-glitch.html`
+- `paint/invalidation/outline/focus-continuations.html`
+- `paint/invalidation/outline/outline-child-repaint.html`
+- `paint/invalidation/outline/layer-child-outline.html`
 - `paint/invalidation/outline/focus-ring-on-inline-continuation-move.html`
 - `paint/invalidation/outline/continuation-after-outline.html`
-- `paint/invalidation/outline/layer-child-outline.html`
-- `paint/invalidation/outline/border-outline-0.html`
-- `paint/invalidation/outline/focus-ring-on-child-move.html`
-- `paint/invalidation/outline/outline-current-color.html`
-- `paint/invalidation/outline/focus-ring-for-anchor1.html`
-- `paint/invalidation/outline/outline-change-vertical-rl.html`
-- `paint/invalidation/outline/outline-change-offset.html`
-- `paint/invalidation/outline/focus-ring-for-anchor.html`
-- `paint/invalidation/outline/focus-ring-on-continuation-move.html`
-- `paint/invalidation/outline/outline-shrinking.html`
-- `paint/invalidation/outline/focus-ring.html`
-- `paint/invalidation/outline/focus-ring-continuation-move-crash.html`
-- `paint/invalidation/outline/outline-continuations.html`
-- `paint/invalidation/outline/outline-become-affected-by-descendant.html`
-- `paint/invalidation/outline/outline-auto-descendant-transform.html`
-- `paint/invalidation/outline/outline-repaint-glitch.html`
-- `paint/invalidation/outline/outline-change-repaint.html`
-- `paint/invalidation/outline/inline-outline-repaint-2.html`
-- `paint/invalidation/outline/outline-containing-image-in-non-standard-mode.html`
-- `paint/invalidation/outline/outline-child-repaint.html`
-- `paint/invalidation/outline/border-radius-with-outline.html`
-- `paint/invalidation/outline/outline-change-invalidation.html`
-- `paint/invalidation/outline/outline-change-continuations.html`
-- `paint/invalidation/outline/focus-layers.html`
-- `paint/invalidation/outline/outline-not-affected-by-descendant.html`
-- `paint/invalidation/outline/focus-continuations.html`
-- `paint/invalidation/outline/outline-add-repaint.html`
-- `paint/invalidation/outline/outline-become-not-affected-by-descendant.html`
 - `paint/invalidation/outline/focus-enable-continuations.html`
-- `paint/roundedrects/circle-with-shadow.html`
+- `paint/invalidation/outline/outline-containing-image-in-non-standard-mode.html`
+- `paint/invalidation/outline/outline-change-offset.html`
+- `paint/invalidation/outline/outline-inset.html`
+- `paint/invalidation/outline/focus-ring.html`
+- `paint/invalidation/outline/outline-add-repaint.html`
+- `paint/invalidation/outline/outline-current-color.html`
+- `paint/invalidation/outline/outline-change-continuations.html`
+- `paint/invalidation/outline/focus-ring-for-anchor1.html`
+- `paint/invalidation/outline/focus-ring-continuation-move-crash.html`
+- `paint/invalidation/outline/outline-become-affected-by-descendant.html`
+- `paint/invalidation/outline/focus-ring-for-anchor.html`
+- `paint/invalidation/outline/outline-auto-descendant-transform.html`
+- `paint/invalidation/outline/outline-change-invalidation.html`
+- `paint/invalidation/outline/inline-outline-repaint-2.html`
+- `paint/invalidation/outline/outline-shrinking.html`
+- `paint/invalidation/outline/focus-layers.html`
+- `paint/invalidation/outline/focus-ring-on-continuation-move.html`
+- `paint/invalidation/outline/outline-change-vertical-rl.html`
+- `paint/invalidation/outline/outline-become-not-affected-by-descendant.html`
+- `paint/invalidation/outline/focus-ring-on-child-move.html`
+- `paint/invalidation/outline/border-radius-with-outline.html`
+- `paint/invalidation/outline/outline-continuations.html`
 - `paint/roundedrects/composited-overflow-and-border-radius-clip.html`
 - `paint/roundedrects/input-with-rounded-rect-and-shadow.html`
+- `paint/roundedrects/circle-with-shadow.html`
 - `paint/roundedrects/degenerate-radius-assert.html`
+- `external/wpt/css/css-backgrounds/parsing/box-shadow-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-origin-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-shorthand-serialization.html`
+- `external/wpt/css/css-backgrounds/parsing/background-repeat-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-origin-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-repeat-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-origin-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-attachment-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-clip-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-x-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-attachment-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-size-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-y-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-size-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-color-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-image-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-y-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-x-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-repeat-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-attachment-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/box-shadow-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-clip-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-image-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-color-invalid.html`
+- `external/wpt/css/css-backgrounds/parsing/box-shadow-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-image-computed.sub.html`
+- `external/wpt/css/css-backgrounds/parsing/background-shorthand.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-y-computed.html`
+- `external/wpt/css/css-backgrounds/parsing/background-clip-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-position-x-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-size-valid.html`
+- `external/wpt/css/css-backgrounds/parsing/background-color-computed.html`
 
 </details>
 
