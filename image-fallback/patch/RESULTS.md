@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/image-fallback`.
 
-Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 06:50 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 26 tests: 25 passed, 1 skipped.
 
@@ -30,18 +30,18 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `image-fallback/tests/fallback-properties.html` (7/7 subtests)
 - `image-fallback/tests/fallback-replaces-default.html` (1/1 subtests)
 - `image-fallback/tests/fallback-sized-clip.html` (1/1 subtests)
-- `wpt_internal/image-fallback/fallback-content.html`
-- `wpt_internal/image-fallback/fallback-properties.html`
-- `wpt_internal/image-fallback/fallback-parsing.html`
-- `wpt_internal/image-fallback/fallback-out-of-scope.html`
-- `wpt_internal/image-fallback/fallback-box-model.html`
 - `wpt_internal/image-fallback/fallback-sized-clip.html`
-- `wpt_internal/image-fallback/fallback-order.html`
+- `wpt_internal/image-fallback/fallback-content.html`
 - `wpt_internal/image-fallback/fallback-replaces-default.html`
-- `wpt_internal/image-fallback/fallback-box.html`
+- `wpt_internal/image-fallback/fallback-out-of-scope.html`
+- `wpt_internal/image-fallback/fallback-properties.html`
 - `wpt_internal/image-fallback/fallback-alt-empty.html`
-- `wpt_internal/image-fallback/fallback-accessibility.html`
 - `wpt_internal/image-fallback/edge-cases.html`
+- `wpt_internal/image-fallback/fallback-accessibility.html`
+- `wpt_internal/image-fallback/fallback-parsing.html`
+- `wpt_internal/image-fallback/fallback-order.html`
+- `wpt_internal/image-fallback/fallback-box-model.html`
+- `wpt_internal/image-fallback/fallback-box.html`
 - `wpt_internal/image-fallback/fallback-generation.html`
 
 </details>
@@ -50,7 +50,7 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: 381 tests ran as expected, 11 didn't: 11 of them also fail without the feature.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
