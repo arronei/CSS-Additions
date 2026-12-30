@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Latest attempt, not published
 
-The daily run on 2026-12-29 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
+The daily run on 2026-12-30 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
 
 ### Works: Not passed
 
-82/108 proposal tests; web_tests: 5 tests ran as expected, 4 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-resources.html, wpt_internal/tooltip-template/tooltip-template-inert.html, wpt_internal/tooltip-template/tooltip-template-slot.html, wpt_internal/tooltip-template/tooltip-template-host.html
+82/108 proposal tests; web_tests: 5 tests ran as expected, 4 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-inert.html, wpt_internal/tooltip-template/tooltip-template-resources.html, wpt_internal/tooltip-template/tooltip-template-host.html, wpt_internal/tooltip-template/tooltip-template-slot.html
 
-Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:16 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 18 tests: 9 passed, 1 skipped, 8 failed.
 
@@ -88,6 +88,18 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   assert_equals: precondition: HTML&#39;s user agent style applies in the tree, so a hidden ancestor hides the slot (#resolving step 4): there is no tooltip template, so the tooltip is displayed as with tooltip-template: none, and the tooltip box keeps white-space: pre-line (#resolving, #slotting) expected &quot;pre-line&quot; but got &quot;normal&quot;</pre>
 
   </details>
+- `wpt_internal/tooltip-template/tooltip-template-inert.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a script element in a template isn&#39;t run
+    assert_true: precondition: the template&#39;s img is fetched, so the user agent has processed the template (#resources) expected true got false
+  [FAIL] a custom element in a template isn&#39;t upgraded, and is removed with its descendants
+    assert_true: precondition: the template&#39;s img is fetched, so the user agent has processed the template (#resources) expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
 - `wpt_internal/tooltip-template/tooltip-template-resources.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -109,15 +121,21 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
     assert_true: precondition: the image of a template that a rendered element with a title uses is fetched (#resources) expected true got false</pre>
 
   </details>
-- `wpt_internal/tooltip-template/tooltip-template-inert.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/tooltip-template/tooltip-template-host.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] a script element in a template isn&#39;t run
-    assert_true: precondition: the template&#39;s img is fetched, so the user agent has processed the template (#resources) expected true got false
-  [FAIL] a custom element in a template isn&#39;t upgraded, and is removed with its descendants
-    assert_true: precondition: the template&#39;s img is fetched, so the user agent has processed the template (#resources) expected true got false
+  [FAIL] a :host rule in the template styles the tooltip box
+    assert_equals: a :host rule in the template applies to the tooltip box (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
+  [FAIL] :host declarations apply to the box only for the tooltip properties
+    assert_equals: background-color, a tooltip property, applies from :host (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
+  [FAIL] a normal ::tooltip declaration in the page beats a normal :host declaration
+    assert_equals: precondition: the :host rule applies where the page declares nothing (#encapsulation) expected &quot;7px&quot; but got &quot;0px&quot;
+  [FAIL] :host !important declarations take part in the cascade as a shadow host&#39;s do
+    assert_equals: an !important declaration beats every normal one, so an !important :host declaration beats a normal ::tooltip declaration in the page (#encapsulation, as for a shadow host; CSS Cascade) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(0, 0, 160)&quot;
+  [FAIL] :host rules apply only when the template is used
+    assert_equals: precondition: with a tooltip slot, the :host rule applies (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
   Harness: the test ran to completion.</pre>
 
   </details>
@@ -141,24 +159,6 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/tooltip-template/tooltip-template-host.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a :host rule in the template styles the tooltip box
-    assert_equals: a :host rule in the template applies to the tooltip box (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
-  [FAIL] :host declarations apply to the box only for the tooltip properties
-    assert_equals: background-color, a tooltip property, applies from :host (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
-  [FAIL] a normal ::tooltip declaration in the page beats a normal :host declaration
-    assert_equals: precondition: the :host rule applies where the page declares nothing (#encapsulation) expected &quot;7px&quot; but got &quot;0px&quot;
-  [FAIL] :host !important declarations take part in the cascade as a shadow host&#39;s do
-    assert_equals: an !important declaration beats every normal one, so an !important :host declaration beats a normal ::tooltip declaration in the page (#encapsulation, as for a shadow host; CSS Cascade) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(0, 0, 160)&quot;
-  [FAIL] :host rules apply only when the template is used
-    assert_equals: precondition: with a tooltip slot, the :host rule applies (#encapsulation) expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(239, 239, 239)&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
 - `wpt_internal/tooltip-template/tooltip-template-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
 <details markdown="1"><summary>9 passed</summary>
@@ -167,11 +167,11 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `tooltip-template/tests/tooltip-template-parsing.html` (43/43 subtests)
 - `tooltip-template/tests/tooltip-template-resolving.html` (10/10 subtests)
 - `tooltip-template/tests/tooltip-template-white-space.html` (8/8 subtests)
-- `wpt_internal/tooltip-template/tooltip-template-white-space.html`
 - `wpt_internal/tooltip-template/tooltip-template-resolving.html`
-- `wpt_internal/tooltip-template/tooltip-template-accessibility.html`
-- `wpt_internal/tooltip-template/edge-cases.html`
 - `wpt_internal/tooltip-template/tooltip-template-parsing.html`
+- `wpt_internal/tooltip-template/tooltip-template-white-space.html`
+- `wpt_internal/tooltip-template/edge-cases.html`
+- `wpt_internal/tooltip-template/tooltip-template-accessibility.html`
 
 </details>
 
@@ -799,7 +799,7 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - Template insertion/removal only marks style dirty.
 - No IPC, no cross-origin access; the lookup stays in the element's own tree scope.
 
-Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:16 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Published patch
@@ -866,7 +866,7 @@ Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 This check is still running, or hasn't run yet for this version of the patch.
 

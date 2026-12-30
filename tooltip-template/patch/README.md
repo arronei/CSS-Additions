@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=tooltip-template), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-29 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. |
+| Status | **Latest run 2026-12-30 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. |
 | Runtime flag | `TooltipTemplate` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 82/108 proposal tests; web_tests: 5 tests ran as expected, 4 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-resources.html, wpt_internal/tooltip-template/tooltip-template-inert.html, wpt_internal/tooltip-template/tooltip-template-slot.html, wpt_internal/tooltip-template/tooltip-template-host.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 82/108 proposal tests; web_tests: 5 tests ran as expected, 4 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-inert.html, wpt_internal/tooltip-template/tooltip-template-resources.html, wpt_internal/tooltip-template/tooltip-template-host.html, wpt_internal/tooltip-template/tooltip-template-slot.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Not passed: 214 tests ran as expected, 6 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-resources.html, wpt_internal/tooltip-template/tooltip-template-slot.html, wpt_internal/tooltip-template/tooltip-template-host.html, wpt_internal/tooltip-template/tooltip-template-inert.html, fast/css/getComputedStyle/computed-style-listing.html, fast/css/getComputedStyle/computed-style-without-renderer-listing.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Not passed: 209 tests ran as expected, 2 didn't: New failures: fast/css/getComputedStyle/computed-style-without-renderer-listing.html, fast/css/getComputedStyle/computed-style-listing.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
