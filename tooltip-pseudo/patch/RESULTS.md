@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/tooltip-pseudo`.
 
-Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:16 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 18 tests: 17 passed, 1 skipped.
 
@@ -26,15 +26,15 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `tooltip-pseudo/tests/tooltip-parsing.html` (29/29 subtests)
 - `tooltip-pseudo/tests/tooltip-properties.html` (85/85 subtests)
 - `tooltip-pseudo/tests/tooltip-system-colors.html` (3/3 subtests)
-- `wpt_internal/tooltip-pseudo/edge-cases.html`
-- `wpt_internal/tooltip-pseudo/tooltip-accessibility.html`
-- `wpt_internal/tooltip-pseudo/tooltip-images.html`
-- `wpt_internal/tooltip-pseudo/tooltip-system-colors.html`
-- `wpt_internal/tooltip-pseudo/tooltip-cascade.html`
 - `wpt_internal/tooltip-pseudo/tooltip-properties.html`
-- `wpt_internal/tooltip-pseudo/tooltip-computed-style.html`
-- `wpt_internal/tooltip-pseudo/tooltip-parsing.html`
 - `wpt_internal/tooltip-pseudo/tooltip-no-box.html`
+- `wpt_internal/tooltip-pseudo/tooltip-parsing.html`
+- `wpt_internal/tooltip-pseudo/tooltip-computed-style.html`
+- `wpt_internal/tooltip-pseudo/tooltip-images.html`
+- `wpt_internal/tooltip-pseudo/tooltip-accessibility.html`
+- `wpt_internal/tooltip-pseudo/tooltip-cascade.html`
+- `wpt_internal/tooltip-pseudo/tooltip-system-colors.html`
+- `wpt_internal/tooltip-pseudo/edge-cases.html`
 
 </details>
 
@@ -42,7 +42,7 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: 161 tests ran as expected, 2 didn't: 2 of them also fail without the feature.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
