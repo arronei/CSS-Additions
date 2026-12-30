@@ -60,7 +60,7 @@ Adds the `::grid-row()`, `::grid-column()`, `::grid-cell()` and `::grid-area()` 
 **Painting**
 
 - The grid container's painter draws decorations after its background and border and before gap decorations, as one cached display item. In a scroll container they are painted in the scrolling contents.
-- The order is columns, rows, cells, areas (by first row, then column). Each is an isolated group with `opacity` and `mix-blend-mode`.
+- The order is columns, rows, cells, areas (by first row, then column). Each is an isolated group with `opacity` and `mix-blend-mode`. A blended one makes the stacking context that the grid is in an isolated group, as a blended element does.
 - They use `inset` (`auto` is 0, percentages are of the rectangle), `box-shadow`, the background properties (with images and gradients), `border`, `border-image`, `border-radius`, `corner-shape` and `outline`.
 - They are clipped by `overflow: clip` as well as by a scroll container.
 - In a grid broken across columns or pages, each decoration is broken with the tracks it covers, and `box-decoration-break` says how.
@@ -74,6 +74,7 @@ Adds the `::grid-row()`, `::grid-column()`, `::grid-cell()` and `::grid-area()` 
 - The animations of a track before line 1 start again when the number of tracks after it changes.
 - In a broken grid lanes container, rows aren't moved to where the breaks put them.
 - Decorations aren't added to the grid's ink overflow, so one that reaches outside a grid that is itself outside the viewport may be culled.
+- A blended decoration (`mix-blend-mode`) isn't blended with contents of the same stacking context that are below the grid and composited on their own.
 - Subgrid geometry is unverified: a subgrid's track collection is used as LayoutGrid hands it out.
 - Only the first 1000 tracks in each axis and the first 10000 cells and 1000 areas are decorated, because each decoration resolves its own style.
 - Decoration styles that use viewport or container units the grid's own style doesn't use aren't refreshed until the grid restyles.
@@ -176,6 +177,8 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-cssom.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-display-ref.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-display.html`
+- `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-fragmentation-corners-ref.html`
+- `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-fragmentation-corners.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-fragmentation-moved-ref.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-fragmentation-ref.html`
@@ -187,6 +190,8 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-ignored-properties.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-inset-ref.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-inset.html`
+- `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-isolation-ref.html`
+- `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-isolation.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-lanes-ref.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-lanes.html`
 - `third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-layout.html`
@@ -284,6 +289,8 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 **Fixed**
 
 - `overflow: clip` clips decorations.
+- `mix-blend-mode` no longer blends a decoration with what is behind the grid's stacking context.
+- The background and border of a decoration that is broken across columns or pages are drawn like those of an element.
 
 ## Feedback
 
