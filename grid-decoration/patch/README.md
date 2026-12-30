@@ -80,6 +80,7 @@ Adds the `::grid-row()`, `::grid-column()`, `::grid-cell()` and `::grid-area()` 
 - The property allow-list isn't enforced: properties that don't apply are cascaded and just not painted. z-index, padding and the like have no effect.
 - Two areas whose first cell is the same are painted in the order of their names; the spec doesn't order them.
 - Decorations aren't hit tested and aren't in the accessibility tree, as the spec says, and aren't shown in DevTools.
+- `display: grid-lanes` is behind Chromium's own `CSSGridLanesLayout` feature, so the tests run with it on (`driver_flags`).
 
 ## Before you start
 
