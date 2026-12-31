@@ -39,6 +39,8 @@ const next_frame = (win = window) => new Promise((resolve) => win.requestAnimati
 // The runner must accept a capture of this tab: README.md says how. Where it doesn't, or gives a stream that doesn't show
 // this page, the result is PRECONDITION_FAILED: it says nothing about the user agent.
 const NO_CAPTURE = 'precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md)';
+// Only for Chromium's own test runner, content_shell, which otherwise draws no new frames for a capture to show.
+window.testRunner?.setAnimationRequiresRaster?.(true);
 const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A strip of black and white squares that encodes a number, so that a captured frame says which state of the page it shows.
