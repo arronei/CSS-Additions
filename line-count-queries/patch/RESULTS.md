@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/line-count-queries`.
 
-Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 03:13 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 24 tests: 23 passed, 1 skipped.
 
@@ -29,18 +29,18 @@ Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `line-count-queries/tests/line-count-lines.html` (31/34 subtests)
 - `line-count-queries/tests/line-count-parsing.html` (18/18 subtests)
 - `line-count-queries/tests/line-count-query.html` (31/31 subtests)
-- `wpt_internal/line-count-queries/line-count-base.html`
-- `wpt_internal/line-count-queries/line-count-lines.html`
-- `wpt_internal/line-count-queries/line-count-changes.html`
+- `wpt_internal/line-count-queries/line-count-animations.html`
 - `wpt_internal/line-count-queries/line-count-query.html`
+- `wpt_internal/line-count-queries/line-count-boxes.html`
+- `wpt_internal/line-count-queries/line-count-base-queries.html`
+- `wpt_internal/line-count-queries/line-count-base.html`
 - `wpt_internal/line-count-queries/line-count-parsing.html`
 - `wpt_internal/line-count-queries/line-count-containment.html`
-- `wpt_internal/line-count-queries/line-count-counting.html`
 - `wpt_internal/line-count-queries/line-count-fragments.html`
-- `wpt_internal/line-count-queries/line-count-base-queries.html`
-- `wpt_internal/line-count-queries/line-count-animations.html`
+- `wpt_internal/line-count-queries/line-count-lines.html`
+- `wpt_internal/line-count-queries/line-count-changes.html`
 - `wpt_internal/line-count-queries/edge-cases.html`
-- `wpt_internal/line-count-queries/line-count-boxes.html`
+- `wpt_internal/line-count-queries/line-count-counting.html`
 
 </details>
 
