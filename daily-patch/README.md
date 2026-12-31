@@ -18,7 +18,7 @@ on or in a product.
 
 Each proposal on the [home page](../) that has a patch links to the patch's own page. It says:
 
-- the Chromium revision the patch was made against,
+- the browser revision the patch was made against,
 - whether it has been built and tested, and how each check went,
 - which parts of the proposal it implements, and which it doesn't yet,
 - how to apply it, build it, and turn it on, and
@@ -26,25 +26,52 @@ Each proposal on the [home page](../) that has a patch links to the patch's own 
 
 A few proposals don't have a patch yet, and the ones still being drafted won't get one until their design settles.
 
+## Choose a patch
+
+A proposal can have several patches: three for Chromium today, and others for other browsers as they're written. The
+**Download** menu on the proposal's card on the [home page](../) lists them.
+
+### Chromium
+
+The three Chromium patches add the same feature. They differ in how it's turned on:
+
+| Patch | How to turn it on | Checks |
+| --- | --- | --- |
+| CSS Additions flag | Set **Enable CSS Additions** to Enabled in `chrome://flags`. This is the one to use if you just want to try a proposal. | Tested, with the results on the patch's page |
+| Experimental features flag | Set **Experimental Web Platform features** to Enabled in `chrome://flags`. That's Chromium's own flag, and it turns on Chromium's other experimental features too. | Not tested |
+| No flag | Nothing to turn on: the feature is always on. This is for a browser that wants the change without a flag. | Not tested |
+
+A script makes the last two from the first one, each time that one changes. They're compiled now and then, but the test
+results are only for the first.
+
+### Firefox
+
+No CSS proposal has a Firefox patch yet. When one does, the feature will have its own preference in `about:config`.
+
+### Safari
+
+There are no patches for Safari yet.
+
 ## What "daily" means
 
 WPI looks for new and changed proposals every day, but not every patch changes, or is built, every day.
-Go by the date and Chromium revision shown with each patch:
+Go by the date and browser revision shown with each patch:
 
 - **Written, not built or tested yet**: the patch is published as soon as it's written. It may not compile. This is
   also what a patch says after it has been updated for a changed spec, until it is built again.
-- **Last verified**: the patch was built and tested on that date, on the Chromium revision shown. It isn't a promise that
-  the patch is free of bugs, or that it applies to a newer Chromium.
+- **Last verified**: the patch was built and tested on that date, on the browser revision shown. It isn't a promise that
+  the patch is free of bugs, or that it applies to a newer version of the browser.
 
 A patch implements the proposal as its spec was when the patch was written. The spec may have changed since, so check
 the patch's page before reporting a difference between the two. The
-[dashboard](https://arronei.github.io/web-platform-incubator/) shows where every patch stands, and WPI's
+[health page](https://arronei.github.io/web-platform-incubator/) shows where every patch stands, and WPI's
 [quality gates](https://github.com/arronei/web-platform-incubator#quality-gates) say what the checks cover and what they
 don't.
 
-## Build and test it
+## Build and test it in Chromium
 
-The patch's page has these steps with its own revision and flag filled in. In short:
+The patch's page has these steps with its own revision and flag filled in. They're for the patch behind the CSS Additions
+flag. For the other two, the file's name and how to turn the feature on are different. In short:
 
 1. [Check out Chromium](https://www.chromium.org/developers/how-tos/get-the-code/). A first build takes hours and needs
    about 100 GB of disk.
@@ -89,4 +116,4 @@ The patch's page has these steps with its own revision and flag filled in. In sh
 
 Report problems with a patch, or with a proposal's design or spec, in this repository's
 [issues](https://github.com/arronei/CSS-Additions/issues). For a patch, put "patch" and the proposal's name in the title,
-and say which Chromium revision you used.
+and say which of the patches it is and which browser revision you used.
