@@ -1,6 +1,6 @@
-From dd86c79cadcd8c3e360237af9ad44a2eb4f40850 Mon Sep 17 00:00:00 2001
+From c1c660d769d67d29db611554606aeca1229b4cfe Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <4141737+arronei@users.noreply.github.com>
-Date: Thu, 31 Dec 2026 13:42:03 +0000
+Date: Thu, 31 Dec 2026 16:08:49 +0000
 Subject: [PATCH] System media queries
 
 Adds the system media features: prefers-reduced-power, network, connection,
@@ -99,7 +99,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../renderer/core/style/painted_styles.h      |  123 ++
  .../renderer/core/style/style_cached_data.h   |    6 +
  .../core/workers/worker_backing_thread.cc     |    7 +
- .../background_color_paint_definition.cc      |    6 +
+ .../background_color_paint_definition.cc      |   10 +
  .../network/network_state_notifier.cc         |    7 +
  .../platform/network/network_state_notifier.h |   12 +
  .../platform/runtime_enabled_features.json5   |   55 +
@@ -262,7 +262,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 250 files changed, 17304 insertions(+), 45 deletions(-)
+ 250 files changed, 17308 insertions(+), 45 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/protected_media_condition.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
@@ -6232,17 +6232,28 @@ index 9073f216264d5477691618387965f310acf0e968..048e840604090911246045f2af2f3927
  
  void SetMemorySaverModeForWorkerThreadIsolates(bool memory_saver_mode_enabled);
 diff --git a/third_party/blink/renderer/modules/csspaint/nativepaint/background_color_paint_definition.cc b/third_party/blink/renderer/modules/csspaint/nativepaint/background_color_paint_definition.cc
-index 05873cb457fbee7ebac134e62cb6397c6cbe9392..6f516d14b2c2230a875314e0d6281e0b95a7ed92 100644
+index 05873cb457fbee7ebac134e62cb6397c6cbe9392..5f3aaa93bffd42e710f33f9ce39cb82e9f881a28 100644
 --- a/third_party/blink/renderer/modules/csspaint/nativepaint/background_color_paint_definition.cc
 +++ b/third_party/blink/renderer/modules/csspaint/nativepaint/background_color_paint_definition.cc
-@@ -120,6 +120,12 @@ Animation* BackgroundColorPaintDefinition::GetAnimationIfCompositable(
+@@ -22,6 +22,7 @@
+ #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+ #include "third_party/blink/renderer/core/layout/layout_object.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
++#include "third_party/blink/renderer/core/style/painted_styles.h"
+ #include "third_party/blink/renderer/platform/graphics/color.h"
+ #include "third_party/blink/renderer/platform/wtf/casting.h"
+ 
+@@ -120,6 +121,15 @@ Animation* BackgroundColorPaintDefinition::GetAnimationIfCompositable(
    if (!style || style->ForceDark() || style->InForcedColorsMode()) {
      return nullptr;
    }
 +  // WPI: the painted style can have another color than the animation. This
 +  // doesn't depend on whether it's painted now, which the timing of the
-+  // animation must not tell.
-+  if (style->HasDifferentPaintedStyle()) {
++  // animation must not tell. ComputedStyle::HasDifferentPaintedStyle() isn't
++  // exported from core.
++  if (const PaintedStyles* painted_styles = style->GetPaintedStyles();
++      painted_styles &&
++      painted_styles->Features() != kNoProtectedMediaFeatures) {
 +    return nullptr;
 +  }
  
