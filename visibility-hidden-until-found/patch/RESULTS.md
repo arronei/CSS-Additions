@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/visibility-hidden-until-found`.
 
-Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 03:22 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 13 tests: 12 passed, 1 skipped.
 
@@ -24,12 +24,12 @@ Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `visibility-hidden-until-found/tests/visibility-hidden-until-found-paint.html` (1/1 subtests)
 - `visibility-hidden-until-found/tests/visibility-hidden-until-found-parsing.html` (8/8 subtests)
 - `visibility-hidden-until-found/tests/visibility-hidden-until-found-root.html` (18/18 subtests)
-- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html`
-- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html`
-- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html`
-- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html`
 - `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-parsing.html`
+- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html`
+- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html`
+- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html`
 - `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-accessibility.html`
+- `wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html`
 
 </details>
 
