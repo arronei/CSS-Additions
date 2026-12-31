@@ -110,9 +110,11 @@ Adds the system media features from the system-media-queries umbrella proposal, 
   - Reaching Blink needs a new browser-to-renderer message, such as `blink.mojom.PageBroadcast.SetPageBeingCaptured(bool)`, sent to every renderer process of the page from `content/` and `chrome/browser/media/`, plus, for #timing, a way for the capture to hold frames until the renderer has painted the new painted style (an acknowledgement or a frame token in viz's capturer).
   - It carries nothing from the renderer, so there is nothing to validate browser-side; a compromised renderer would learn the bit.
   - Not done: `content/` isn't in this patch's checkout, and without the painted style detection would change nothing anyone can see, while adding IPC.
-- The capture tests can't pass in the gates even with both: content_shell's `getDisplayMedia()` returns its fake capture device (`--use-fake-ui-for-media-stream` and `--use-fake-device-for-media-stream`, which web tests always set), a generated picture rather than the tab, so the frames never show the page.
-  - `--auto-accept-this-tab-capture` is a Chrome switch (`chrome/common/chrome_switches.h`, read by Chrome's share-this-tab dialog) and `--window-size` a Chrome window switch; content_shell ignores both, so they aren't in `driver_flags`.
-  - The works gate runs the proposal's tests in Chrome through `tools/run-tests.mjs` with only `--enable-blink-features`, so there the capture files end with PRECONDITION_FAILED and count as skipped; passing `--auto-accept-this-tab-capture --window-size=1200,1000` to that run would need `daily/gates.ps1` to add them to `CHROME_ARGS`.
+- `screen-capture-display-media.https.html` fails for this reason in `content_shell`, whose `getDisplayMedia()` captures the real page: the capture shows the page without its painted style.
+  - `screen-capture-painted.https.html` and `protected-evaluation-capture.https.html` can't read their code strip in that capture, so they end with PRECONDITION_FAILED and count as skipped.
+  - In Chrome, all capture tests need `--auto-accept-this-tab-capture --window-size=1200,1000`, which `tools/run-tests.mjs` takes from `CHROME_ARGS`.
+  - The checks don't set it, so these tests count as skipped there too.
+  - With it, their subtests about the painted style fail.
 - Delayed change delivery is page-wide within one renderer process only.
   - A page whose frames are in several processes (site isolation) has one delivered value, timer and visibility state in each process: cross-origin out-of-process frames can get a change at another moment than the main frame, and a frame created in another process takes that process's value for the page (or the actual value if the process has no document of the page yet).
   - A script navigation that moves the main frame to another process creates a new page there, which starts from the actual value.
@@ -454,7 +456,6 @@ Update for the screen-capture and privacy-protections reviews (CSS-Additions a53
 
 - Creating a page no longer needs the network's online state to be set first, which crashed Chromium's unit tests in builds with DCHECKs.
 - An empty Accept-Language preference gives the browser's default language, as `navigator.languages` does.
-- `screen-capture-display-media.https.html` first checks that the captured video shows its page. `content_shell` gives a made-up picture instead, so there the test doesn't count. Screen captures still aren't detected (see the gaps).
 
 ## Feedback
 
