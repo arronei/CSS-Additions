@@ -1,6 +1,6 @@
 # Tooltip templates
 
-**Stage 0: Proposal.** [What the stages mean](../process/)
+**Archived on December 31, 2026.** Tooltips should use the standard [`popover=hint`](https://html.spec.whatwg.org/multipage/popover.html), opened with [`interestfor`](https://open-ui.org/components/interest-invokers.explainer/), instead. Nothing here is updated anymore, and its patch is no longer built or tested. The [last version](https://github.com/arronei/CSS-Additions/tree/aaf0279988b23275467ef0d5b8b7a8e3ca3b99ff/tooltip-template) is from commit `aaf0279988`. [Other archived proposals](../archive/)
 
 ## Disclaimer
 

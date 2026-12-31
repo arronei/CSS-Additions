@@ -49,7 +49,6 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 | Proposal | What it adds | Try it | Patch |
 | --- | --- | --- | --- |
 | [Tooltip pseudo-element](tooltip-pseudo/) | Styles the tooltip that a browser shows for `title`, with `::tooltip`. | [Demo](tooltip-pseudo/polyfill/demo.html) | [Patch](tooltip-pseudo/patch/) |
-| [Tooltip templates](tooltip-template/) | Gives a tooltip an arrow, an icon or a shortcut, from a `<template>`. | [Demo](tooltip-template/polyfill/demo.html) | [Patch](tooltip-template/patch/) |
 | [Native picker size](native-picker-size/) | Sets the width of the browser's own drop-down list for a `<select>`. | [Demo](native-picker-size/polyfill/demo.html) | [Patch](native-picker-size/patch/) |
 | [Outline radius](outline-radius/) | Gives a focus ring its own rounded corners. | [Demo](outline-radius/polyfill/demo.html) | [Patch](outline-radius/patch/) |
 

@@ -107,7 +107,6 @@ requirement in the spec, and which requirements have no test.
 | Proposal | Tests | Requirements |
 | --- | --- | --- |
 | [Tooltip pseudo-element](../tooltip-pseudo/) | [Tests](../tooltip-pseudo/tests/) | [What the spec requires](../tooltip-pseudo/tests/REQUIREMENTS.md) |
-| [Tooltip templates](../tooltip-template/) | [Tests](../tooltip-template/tests/) | [What the spec requires](../tooltip-template/tests/REQUIREMENTS.md) |
 | [Native picker size](../native-picker-size/) | [Tests](../native-picker-size/tests/) | [What the spec requires](../native-picker-size/tests/REQUIREMENTS.md) |
 | [Outline radius](../outline-radius/) | [Tests](../outline-radius/tests/) | [What the spec requires](../outline-radius/tests/REQUIREMENTS.md) |
 
