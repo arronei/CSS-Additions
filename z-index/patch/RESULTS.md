@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
-Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 03:01 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 21 tests: 21 passed.
 
@@ -24,17 +24,17 @@ Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `z-index/tests/z-index-relative-paint.html` (1/1 subtests)
 - `z-index/tests/z-index-relative-parsing.html` (49/49 subtests)
 - `z-index/tests/z-index-relative-stack.html` (32/32 subtests)
-- `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
-- `wpt_internal/z-index/z-index-relative-applies.html`
-- `wpt_internal/z-index/z-index-relative-interaction.html`
-- `wpt_internal/z-index/z-index-relative-stack.html`
-- `wpt_internal/z-index/z-index-relative-paint.html`
-- `wpt_internal/z-index/z-index-relative-animation.html`
 - `wpt_internal/z-index/z-index-relative-computed.html`
+- `wpt_internal/z-index/z-index-relative-stack.html`
 - `wpt_internal/z-index/z-index-relative-parsing.html`
-- `wpt_internal/z-index/z-index-relative-paint-clamp.html`
 - `wpt_internal/z-index/z-index-relative-extremes.html`
+- `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
+- `wpt_internal/z-index/z-index-relative-paint-clamp.html`
+- `wpt_internal/z-index/z-index-relative-applies.html`
 - `wpt_internal/z-index/edge-cases.html`
+- `wpt_internal/z-index/z-index-relative-interaction.html`
+- `wpt_internal/z-index/z-index-relative-animation.html`
+- `wpt_internal/z-index/z-index-relative-paint.html`
 
 </details>
 
