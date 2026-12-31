@@ -4,19 +4,30 @@ Every testable requirement in the [External Queries spec](https://arronei.github
 section by section, with the subtests that check it. Rows marked "Derived" follow from CSSOM, CSS Cascade, or Fetch rather
 than from a sentence of this spec.
 
-How it's checked: **automated** (testharness.js, with [answer.py](support/answer.py) or, for what a server sees and says,
-a service worker, [page-server.js](support/page-server.js)), or **manual** (a person, with
-[external-queries-manual.https.html](external-queries-manual.https.html), whose steps check by script that the feature is
-there, and disable Pass and Fail without it).
+How it's checked:
 
-Summary: 146 requirements. **131 covered** (5 of them only by the manual page), **9 partly**,
-**5 untestable**, **1 n/a**, and **no gaps** beyond what the "partly" rows say.
+- **automated** (testharness.js, with [answer.py](support/answer.py) or, for what a server sees and says, a service
+  worker, [page-server.js](support/page-server.js))
+- **manual** (a person, with [external-queries-manual.https.html](external-queries-manual.https.html), whose steps
+  check by script that the feature is there, and disable Pass and Fail without it)
 
-Before this work there were 102 subtests in 11 files and no requirement list. Now there are 600 subtests in 27 files, and
-a manual page with 4 steps. In a stock browser 19 pass, as before, all of them no-regression guards in
-[baseline-passes.json](baseline-passes.json) (declarations and rules that must stay invalid, and `param()` in `if()`, which
-must stay valid); `node tools/run-tests.mjs --baseline external-queries` exits 0. All 496 new subtests fail in a stock
-browser. A subtest that asserts that nothing is asked, nothing applies, or something is dropped first proves, in the same
+Summary: 146 requirements.
+
+- **131 covered** (5 of them only by the manual page)
+- **9 partly**
+- **5 untestable**
+- **1 n/a**
+- **no gaps** beyond what the "partly" rows say
+
+Before this work there were 102 subtests in 11 files and no requirement list. Now there are 600 subtests in 27 files,
+and a manual page with 4 steps.
+
+In a stock browser 19 pass, as before, all of them no-regression guards in
+[baseline-passes.json](baseline-passes.json) (declarations and rules that must stay invalid, and `param()` in `if()`,
+which must stay valid); `node tools/run-tests.mjs --baseline external-queries` exits 0. All 496 new subtests fail in a
+stock browser.
+
+A subtest that asserts that nothing is asked, nothing applies, or something is dropped first proves, in the same
 subtest, that a valid question is asked and answered, or that a valid rule beside it is parsed.
 
 Subtest names are quoted exactly. A name that ends with "…" stands for every subtest that starts that way.
@@ -172,45 +183,51 @@ Subtest names are quoted exactly. A name that ends with "…" stands for every s
 
 ## Changes to existing subtests (needs owner approval)
 
-No assertion was changed, removed, or loosened, no subtest was renamed, and no existing subtest was found to be wrong.
+One assertion contradicted the spec and was corrected on 2026-12-31. No other assertion was changed, removed, or loosened, and no
+subtest was renamed.
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
+| external-query-set.https.html: "two names for one source get two objects, which report the same question" | The second object had to get two `change` events, for `pending` and `true`. | Its `status` has to be `pending` from the start, and it gets one event, for `true`. | A style sheet already needs the question when `get()` makes the object, so its status is `pending` from the start (#dom-externalquery-status), and `change` fires only when the status changes (#dom-externalquery-onchange). |
 | conditions.https.html: "param() asks only with values written literally in the style sheet" | The cleanup was `() => delete …dataset.which`, which returns `true`. | `() => { delete …dataset.which; }`, which returns nothing. No assertion changed. | testharness.js accepts only `undefined` or a promise from a cleanup function in a `promise_test()`. It ended the whole file with a harness error, in every browser, after that subtest's assertions had run, and the file's last two subtests didn't run. |
 
-The whole file script.https.html also has `setup({ allow_uncaught_exception: true });` at its start, which the owner approved on
-2026-12-24. One of its modules throws on purpose while it is evaluated, and a `<script type=module>` reports that to the window. The
-spec says neither that a query module does nor that it doesn't (Ambiguity 10), and without the line a browser that reports it ends the
-file with a harness error. No assertion changed.
+The whole file script.https.html also has `setup({ allow_uncaught_exception: true });` at its start, which the owner
+approved on 2026-12-24.
+
+One of its modules throws on purpose while it is evaluated, and a `<script type=module>` reports that to the window.
+
+The spec says neither that a query module does nor that it doesn't (Ambiguity 10), and without the line a browser that
+reports it ends the file with a harness error. No assertion changed.
 
 ## Polyfill expected failures
 
 With `--polyfill`, 372 or 373 of 600 subtests pass. 227 others are in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json), each for one of these reasons, and one, in
-[polyfill/varying-results.json](../polyfill/varying-results.json), can go either way. "Limit of script" means that a script
-can't do it, "polyfill gap" that it could and this one doesn't, and "polyfill bug" that it does something wrong. A subtest
-is listed under the first reason that stops it.
+[polyfill/varying-results.json](../polyfill/varying-results.json), can go either way.
+
+"Limit of script" means that a script can't do it, "polyfill gap" that it could and this one doesn't, and "polyfill
+bug" that it does something wrong. A subtest is listed under the first reason that stops it.
 
 | Reason | Subtests |
 | --- | --- |
 | **Limit of script: trusted events.** An event that script dispatches is never trusted. | external-query-details.https.html: "change events are trusted" (1) |
-| **Limit of script: a module map entry has no headers.** A script can read a module's headers only with a request of its own, so it can't check a module that the page has already imported without another request. (A polyfill that skips the check for such a module would pass this subtest, and run modules that never opted in.) | script-loading.https.html: "a module that the page has already imported isn't fetched or run again" (1) |
+| **Limit of script: a module map entry has no headers.**<br><br>A script can read a module's headers only with a request of its own, so it can't check a module that the page has already imported without another request.<br><br>(A polyfill that skips the check for such a module would pass this subtest, and run modules that never opted in.) | script-loading.https.html: "a module that the page has already imported isn't fetched or run again" (1) |
 | **Limit of script: another origin's referrer.** `fetch()` can't name a URL on another origin as the referrer. | api-request-parts.https.html: "the referrer of a style sheet on another origin is that style sheet" (1) |
 | **Limit of script: a frame on another origin.** A page can't put a polyfill in it. | insecure-context.html: "an https: frame in a page that isn't a secure context isn't one either" (1) |
 | **Limit of script: a cross-origin style sheet without CORS.** Script can't read its text, so it can't know the names that it declares. | script.https.html: "an @script rule in a style sheet from another origin is unavailable" (1) |
-| **Polyfill gap: `get()` doesn't know a style sheet that was just added.** The polyfill hears of it from a mutation observer, in a microtask, and these subtests, all but one of which existed before this work, call `get()` in the same task. A script can look for new style sheets in `get()`. In a scratch copy of the polyfill that does, they all pass. | api.https.html: all 14; api-request.https.html: all but "declaring a source asks nothing, and a question is asked only when a style sheet needs it" (6); conditions.https.html: all but the two below (5); csp.https.html: "connect-src governs @api, and script-src governs @script"; external-query-details.https.html: "get() knows a name as soon as a style sheet declares it"; external-query-set.https.html: the 3 that ask a question; insecure-context.html: "questions are unavailable outside a secure context"; script.https.html: all but the two in other rows (15); script-refresh.https.html: both; timeout-and-display.https.html: all 5 (53) |
+| **Polyfill gap: `get()` doesn't know a style sheet that was just added.**<br><br>The polyfill hears of it from a mutation observer, in a microtask, and these subtests, all but one of which existed before this work, call `get()` in the same task.<br><br>A script can look for new style sheets in `get()`. In a scratch copy of the polyfill that does, they all pass. | api.https.html: all 14; api-request.https.html: all but "declaring a source asks nothing, and a question is asked only when a style sheet needs it" (6); conditions.https.html: all but the two below (5); csp.https.html: "connect-src governs @api, and script-src governs @script"; external-query-details.https.html: "get() knows a name as soon as a style sheet declares it"; external-query-set.https.html: the 3 that ask a question; insecure-context.html: "questions are unavailable outside a secure context"; script.https.html: all but the two in other rows (15); script-refresh.https.html: both; timeout-and-display.https.html: all 5 (53) |
 | **Polyfill gap: CSSOM.** There are no `CSSAPIRule`, `CSSScriptRule`, `CSSParamRule`, `CSSParamErrorRule`, `ExternalQuerySet`, and `ExternalQuery` interfaces. The rules show up as the rewritten `@media` rules, or not at all. | external-query-set.https.html: "document.externalQueries", "get() and the attributes of an unasked question"; parsing.https.html: all but the guards (22); rules.html: all 56 (80) |
 | **Polyfill gap: changes through CSSOM.** `insertRule()` and `deleteRule()` on the author's style sheet don't see or change these rules. | api-request-parts.https.html: "a rule that is added with insertRule() asks its question"; script-asking.https.html: "the function is called in a task, never during style or layout", "the function isn't called in a microtask", "the signal is aborted when the last @script rule for the module goes, and not before"; script-loading.https.html: "a module is loaded when one of its questions is first needed" (5) |
 | **Polyfill gap: frames.** Only the document that loads the polyfill gets it. A script can install itself in same-origin frames, also where scripting is turned off. (A page of its own with scripting turned off would be a limit of script.) | api-request-parts.https.html: "answers last for one document", "without referrer-policy(), the default policies decide what the Referer header says"; csp-directives.https.html: all 9; names.https.html: "a declaration counts only while its @media is true, and each source is asked once", "each document asks for itself"; rendering.https.html: all 14; script.https.html: "in a document without script, questions to a module are unavailable"; script-asking.https.html: "a question that is needed after the module has loaded doesn't wait for a rendering"; without-script.https.html: both (31) |
 | **Polyfill gap: shadow trees** aren't read. | conditions.https.html: "source names are tree-scoped"; names.https.html: "a shadow tree finds a name declared in the document", "a shadow tree's own declaration comes first in it, and is seen nowhere else", "the same question in several shadow trees is asked once" (4) |
 | **Polyfill gap: constructed and imported style sheets** aren't read. | names.https.html: "an imported style sheet", "constructed style sheets, once they are adopted"; script-loading.https.html: "a constructed style sheet can declare a query module", "a style sheet from another origin can't declare a query module when a same-origin style sheet imports it" (4) |
 | **Polyfill gap: a `<link>` is read again with `fetch()`,** so its names aren't known yet when `load` fires. | not-blocking.https.html: "a pending question doesn't block scripts or delay DOMContentLoaded and load" (1) |
-| **Polyfill gap: the module's request.** The polyfill asks for the module with a `fetch()` that checks the header, and again with `import()`. The first request, which the subtests look at, has no destination, and not the style sheet's referrer or the referrer policy, and there are two. A script can start with `<link rel="modulepreload">` and give `fetch()` the referrer and policy, or import the text that it fetched from a blob URL. | script-asking.https.html: "an answer that arrives while the module is unloaded is ignored, and the question is asked when it is back"; script-loading.https.html: "a module in a same-origin &lt;link&gt; style sheet", "cross-origin(use-credentials) and referrer-policy() apply to the module's request", "the request is a module script's", "two names for one module share its questions" (5) |
+| **Polyfill gap: the module's request.** The polyfill asks for the module with a `fetch()` that checks the header, and again with `import()`.<br><br>The first request, which the subtests look at, has no destination, and not the style sheet's referrer or the referrer policy, and there are two.<br><br>A script can start with `<link rel="modulepreload">` and give `fetch()` the referrer and policy, or import the text that it fetched from a blob URL. | script-asking.https.html: "an answer that arrives while the module is unloaded is ignored, and the question is asked when it is back"; script-loading.https.html: "a module in a same-origin &lt;link&gt; style sheet", "cross-origin(use-credentials) and referrer-policy() apply to the module's request", "the request is a module script's", "two names for one module share its questions" (5) |
 | **Polyfill gap: when an answer applies.** It applies as soon as it arrives, and the `change` event fires in a later frame. A script can hold the answer until the next frame and do both there. | external-query-details.https.html: "a change event fires in the same rendering that applies the answer" (1) |
 | **Optional: `@when`.** The browser doesn't have it, so the subtest ends as PRECONDITION_FAILED, which the runner counts as a failure. | evaluation.https.html: "param() and param-error() in @when, where the browser has @when (#alt-when)" (1) |
 | **Polyfill bug: parentheses in `param()`.** It ends `param()` at the first `)`, so `if(param(--a, var(--b)): …)` becomes text with a `)` too many, and the whole declaration is invalid. The test should be false. Nothing is asked, as the spec wants. | conditions.https.html: "param() asks only with values written literally in the style sheet"; param-literal.https.html: the 11 subtests whose `param()` has a function in it (12) |
-| **Polyfill bug: reading declarations and conditions.** It doesn't accept a comment, an escape, or no white space where CSS allows them, a number with an exponent or `calc()` in `timeout()`, or a last declaration with no semicolon. It accepts `timeout("1s")` and the other modifiers with a string, `or(--b)` with no space, and `404.0` as a status. | declarations.html: 7 "declares --x: …" (no space, comments, two escapes, `1e3ms`, a comment in `timeout()`, `calc()`), 3 "declares nothing: …" (a string in `timeout()`, `cross-origin()`, and `referrer-policy()`), and "source names are case-sensitive, and the end of the style sheet ends a declaration"; evaluation.https.html: "@param-error: a kind that isn't in the spec makes the test unknown", "@param: a prelude that isn't a condition never applies", "@param: not, and, or, and nesting"; timeouts.https.html: "@api: the time from when the question was asked" (15) |
-| **Polyfill bug: declarations that don't count.** A declaration counts in an `@param` rule that doesn't apply, in `@keyframes`, in a disabled style sheet, and in one whose `media` doesn't match, and the questions of a style sheet whose `media` doesn't match are asked. | api-request-parts.https.html: "what makes a question needed: an @param rule or a param() test in a style sheet that applies, and nothing else"; declarations.html: "declarations are ignored in style rules, at any depth, and in rules that hold no rules of this kind (#declaring)"; names.https.html: "@param is a conditional group rule, so a declaration in it counts only while its condition is true", "a style sheet that doesn't apply declares nothing" (4) |
+| **Polyfill bug: reading declarations and conditions.**<br><br>It doesn't accept a comment, an escape, or no white space where CSS allows them, a number with an exponent or `calc()` in `timeout()`, or a last declaration with no semicolon.<br><br>It accepts `timeout("1s")` and the other modifiers with a string, `or(--b)` with no space, and `404.0` as a status. | declarations.html: 7 "declares --x: …" (no space, comments, two escapes, `1e3ms`, a comment in `timeout()`, `calc()`), 3 "declares nothing: …" (a string in `timeout()`, `cross-origin()`, and `referrer-policy()`), and "source names are case-sensitive, and the end of the style sheet ends a declaration"; evaluation.https.html: "@param-error: a kind that isn't in the spec makes the test unknown", "@param: a prelude that isn't a condition never applies", "@param: not, and, or, and nesting"; timeouts.https.html: "@api: the time from when the question was asked" (15) |
+| **Polyfill bug: declarations that don't count.**<br><br>A declaration counts in an `@param` rule that doesn't apply, in `@keyframes`, in a disabled style sheet, and in one whose `media` doesn't match, and the questions of a style sheet whose `media` doesn't match are asked. | api-request-parts.https.html: "what makes a question needed: an @param rule or a param() test in a style sheet that applies, and nothing else"; declarations.html: "declarations are ignored in style rules, at any depth, and in rules that hold no rules of this kind (#declaring)"; names.https.html: "@param is a conditional group rule, so a declaration in it counts only while its condition is true", "a style sheet that doesn't apply declares nothing" (4) |
 | **Polyfill bug: `change` events.** `onchange` is called before the event is dispatched, so the event has no `target`. | external-query-details.https.html: "change events: how many, and what they are like"; script-asking.https.html: "refresh() asks every question of the module again, and each new answer applies" (2) |
 | **Polyfill bug: a redirected style sheet** has the origin of the URL that was requested, so another origin's style sheet can declare a query module. | script-loading.https.html: "a same-origin URL that redirects to another origin's style sheet can't declare a query module: <link>" (1) |
 | **Polyfill gap: a redirected `@import`.** Imported style sheets aren't read. | script-loading.https.html: "a same-origin URL that redirects to another origin's style sheet can't declare a query module: @import" (1) |
@@ -223,12 +240,16 @@ was quick.
 
 ## Mutation check
 
-The polyfill fails too many subtests to make useful broken copies of, so the check used a **reference model**: a script, kept
-outside the repository, that does what the spec says as far as script can, in frames, shadow trees, and CSSOM too. In a
-scratch copy of the tests, it passes 596 of 600 subtests; the others are "change events are trusted", "a module in a same-origin
-`<link>` style sheet" and "the referrer of a style sheet on another origin is that style sheet" (script can't set those referrers), and the optional one for `@when`. Where a script can't do what a
-browser can, the scratch copy helps it: it may read a header or a cross-origin style sheet, and the test server doesn't count
-the request that it needs to check a module's header.
+The polyfill fails too many subtests to make useful broken copies of, so the check used a **reference model**: a
+script, kept outside the repository, that does what the spec says as far as script can, in frames, shadow trees, and
+CSSOM too.
+
+In a scratch copy of the tests, it passes 596 of 600 subtests; the others are "change events are trusted", "a module
+in a same-origin `<link>` style sheet" and "the referrer of a style sheet on another origin is that style sheet"
+(script can't set those referrers), and the optional one for `@when`.
+
+Where a script can't do what a browser can, the scratch copy helps it: it may read a header or a cross-origin style
+sheet, and the test server doesn't count the request that it needs to check a module's header.
 
 Each of 57 mutants was a copy of the model with one mistake. All are caught:
 
@@ -267,18 +288,22 @@ Listed for the editor. The tests avoid each case, except where an item says what
    time again". #api-refresh: "if the new request fails, the test keeps its previous answer too". Is a timeout a failed request?
 7. **Which responses are asked again.** #api-refresh is about a test that "gets an answer". Whether a 503 or an `invalid` response with
    `max-age` counts as an answer isn't said.
-8. **`param()` is false, not unknown.** #evaluating: "A `param()` test is true when its `<param-test>` is true, and false
-   otherwise", so `if(not param(--a): …)` applies while the answer is pending or failed, and `@param not (--a)` doesn't. The tests follow
-   that. But #alt-when says that "`@param …` is then exactly `@when param(…)`", which is false for `not` if `param()` keeps that
-   meaning. The `@when` subtest doesn't use `not`.
+8. **`param()` is false, not unknown.** #evaluating: "A `param()` test is true when its `<param-test>` is true, and
+   false otherwise", so `if(not param(--a): …)` applies while the answer is pending or failed, and `@param not (--a)`
+   doesn't.
+
+   The tests follow that. But #alt-when says that "`@param …` is then exactly `@when param(…)`", which is false for
+   `not` if `param()` keeps that meaning. The `@when` subtest doesn't use `not`.
 9. **Serialization.** `conditionText` is the condition "serialized", with no rules for it, and `cssText` isn't mentioned. The tests assume one
    space around `not`, `and`, and `or` and after commas, as the existing ones do, avoid `<general-enclosed>`, and check only that `cssText`
    parses to the same rule.
 10. **Errors that nobody handles.** It isn't said whether an exception from a module or its function is reported to the window, or
     whether `answered` counts as handled when it rejects, as `FontFace.loaded` does. The new tests allow both.
-11. **A whole `param()` that came from somewhere else.** #param-literal names a custom property set through the CSSOM, registered with an
-    initial value, or attr()-tainted. It doesn't say what happens to an `if()` in the fallback of `var()` or in the result of a custom
-    function, or to one written in a `style` attribute in markup, which isn't "in a style sheet applied to the document" (#loading)
+11. **A whole `param()` that came from somewhere else.** #param-literal names a custom property set through the CSSOM,
+    registered with an initial value, or attr()-tainted.
+
+    It doesn't say what happens to an `if()` in the fallback of `var()` or in the result of a custom function, or to
+    one written in a `style` attribute in markup, which isn't "in a style sheet applied to the document" (#loading)
     although #security-api speaks of injection "through a style attribute".
 12. **When a module stops being declared.** The signal is aborted "when no `@script` rule in the document declares the module any more".
     Whether a rule in a false `@media`, or in a disabled style sheet, still declares it isn't said. The tests remove the rule.
