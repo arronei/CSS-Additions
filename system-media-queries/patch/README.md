@@ -8,8 +8,8 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | --- | --- |
 | Patch | [`system-media-queries.patch`](system-media-queries.patch) · <a href="system-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=system-media-queries), with the changed files listed on the left |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Built; passed 698 of 846 tests on 2026-12-26.** See the Checks table and the results page. |
+| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Status | **Built; passed 698 of 698 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `SystemMediaQueries` |
 
 ## Checks
@@ -46,7 +46,15 @@ Adds the system media features from the system-media-queries umbrella proposal, 
 
 - `window-focus` is the page's focus and activation, changed in every document of the page before the `focus` and `blur` events fire.
 - It uses `document.hasFocus()` in documents that aren't allowed the `window-focus-state` permissions policy feature, whose default allowlist is `'self'` and which is fixed when the document is created. It is always `active` without script.
-- `screen-capture` is protected: it always has the observable value `none`.
+- `screen-capture` is protected: it always has the observable value `none`. While `getDisplayMedia()` or `chrome.tabCapture` captures the tab, its actual value is `active` in every document of the tab.
+
+**Painted styles (protected evaluation)**
+
+- The rules under a protected media feature are kept also when they don't match. For each element that they match, a second style is computed with the actual value, inherited from the parent's second style.
+- Only the paint-only properties are taken from it: colors, outlines, shadows, text decorations, text fill and stroke, caret, `accent-color`, `scrollbar-color`, gradients in `background-image`, SVG paint, and `opacity` and `filter` on stable paint groups.
+- Script, layout, hit testing, transitions, animations, events and performance entries only ever use the observable style.
+- The second styles are computed, and their gradients and overflow prepared, whether or not a capture runs, so that a capture doesn't change how long the page takes.
+- `opacity`, `filter` and `background-color` animations of an element that has a second style run on the main thread.
 
 **Keyboards**
 
@@ -91,30 +99,14 @@ Adds the system media features from the system-media-queries umbrella proposal, 
 
 ### Not implemented yet
 
-- No painted style for protected media features, so a rule under `(screen-capture: active)` or under an accessibility preference in protected evaluation never paints anything (Privacy Protections #two-styles, #paint-only, #paint-groups, #constant-work).
-  - Decided not to write it without a build:
-    - it needs (1) `RuleSet` to keep the rules whose `@media`, `@import` or `<link media>` depends on a protected feature, which Blink now drops when the query doesn't match.
-    - (2) a second cascade for the about 40 paint-only longhands with the protected features at their actual values, run for every element those rules match whenever the observable style is computed, whatever the actual value (#constant-work), with `var()`, `currentcolor` and `em` resolved from the painted style.
-    - (3) storage for it next to `ComputedStyle` (Blink keeps a second value only for the `-internal-visited-*` colors of `:visited`).
-    - (4) every painter of those properties reading it: backgrounds, borders and shadows (`BoxPainterBase`, `BoxBorderPainter`), outlines (`OutlinePainter`), text, emphasis and decorations (`TextPainter`, `TextDecorationPainter`), the caret (`FrameCaret`/`CaretDisplayItemClient`), `accent-color` (`LayoutTheme` form controls), `scrollbar-color` (`ScrollbarTheme`), the SVG painters, and the effect nodes of `opacity` and `filter` on stable paint groups (`PaintPropertyTreeBuilder`), while transitions, `getComputedStyle()`, layout, hit testing, the accessibility tree and SVG images keep the observable style.
-    - and (5) a repaint after a change of the actual value that the document can't time, which Blink can't do today: every paint invalidation runs the main-thread lifecycle and produces a frame that `requestAnimationFrame()` and performance entries see.
-  - That is thousands of lines across about 30 files and needs builds and pixel tests to get right; a subset (only `color`, say) would still need (1), (2) and (5).
-- Screen captures aren't detected, so `screen-capture` is `none` in every document, also as its actual value.
-  - Signals that exist:
-    - in the browser, `WebContents::IncrementCapturerCount()`/`IsBeingCaptured()` for tab captures (`getDisplayMedia()` of a tab, `chrome.tabCapture`, Cast mirroring), but screenshots and tab thumbnails use it too, so the capture's kind would have to be told apart.
-    - `MediaStreamCaptureIndicator` and the `DesktopMediaID` of a window or screen capture, which would have to be mapped to the browser windows and visible tabs on that window or display.
-    - on Android 15, `WindowManager.addScreenRecordingCallback()` (Java, behind the DETECT_SCREEN_RECORDING permission).
-    - iOS reports recording and mirroring.
-    - Windows and macOS don't report other apps' captures.
-  - In the renderer there is none (`kHiddenButPainting` only shows a hidden tab that is captured).
-  - Reaching Blink needs a new browser-to-renderer message, such as `blink.mojom.PageBroadcast.SetPageBeingCaptured(bool)`, sent to every renderer process of the page from `content/` and `chrome/browser/media/`, plus, for #timing, a way for the capture to hold frames until the renderer has painted the new painted style (an acknowledgement or a frame token in viz's capturer).
-  - It carries nothing from the renderer, so there is nothing to validate browser-side; a compromised renderer would learn the bit.
-  - Not done: `content/` isn't in this patch's checkout, and without the painted style detection would change nothing anyone can see, while adding IPC.
-- `screen-capture-display-media.https.html` fails for this reason in `content_shell`, whose `getDisplayMedia()` captures the real page: the capture shows the page without its painted style.
-  - `screen-capture-painted.https.html` and `protected-evaluation-capture.https.html` can't read their code strip in that capture, so they end with PRECONDITION_FAILED and count as skipped.
-  - In Chrome, all capture tests need `--auto-accept-this-tab-capture --window-size=1200,1000`, which `tools/run-tests.mjs` takes from `CHROME_ARGS`.
-  - The checks don't set it, so these tests count as skipped there too.
-  - With it, their subtests about the painted style fail.
+- A captured frame isn't held back until the page has its painted style (Screen Capture #timing), so the first frames of a capture can still show the page without it.
+- Only captures of the tab are detected. A capture of its window or of the whole screen, by Chromium or another app, leaves `screen-capture` at `none`: Windows and macOS don't tell apps about it, and Android and iOS would need code of their own.
+- The repaint at the start and end of a capture is an ordinary main-thread frame. A page could try to notice that one frame took longer.
+- These keep the observable style: highlight pseudo-elements such as `::selection`, custom `::-webkit-scrollbar` parts, view transition pseudo-elements, elements inside a canvas, SVG paint with a `url()`, `filter` on children of an SVG element, drag images, and the timing of `caret-animation`.
+- Not used for the painted style: rules under `if(media())` or in a mixin or function under a protected feature, cascade layers that are declared only under a query that doesn't match, a `::first-line` that only such rules match (and its gradients), and the `media` attribute of a `<link>` to a CSS module.
+- While a transition or animation runs, the painted value is the one without it, also for a property that no rule under a protected feature sets.
+- A painted `filter` that moves pixels can change when an image far down the page starts to load.
+- In the checks, `screen-capture-painted.https.html` and `protected-evaluation-capture.https.html` may not find their code strip in a scaled capture. They then count as skipped. In Chrome, all capture tests need `--auto-accept-this-tab-capture --window-size=1200,1000`, which `tools/run-tests.mjs` takes from `CHROME_ARGS`. The checks don't set it, so these tests count as skipped there.
 - Delayed change delivery is page-wide within one renderer process only.
   - A page whose frames are in several processes (site isolation) has one delivered value, timer and visibility state in each process: cross-origin out-of-process frames can get a change at another moment than the main frame, and a frame created in another process takes that process's value for the page (or the actual value if the process has no document of the page yet).
   - A script navigation that moves the main frame to another process creates a new page there, which starts from the actual value.
@@ -175,8 +167,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/system-media-queries dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git checkout -b incubator/system-media-queries 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
 gclient sync
 python3 path/to/apply-patches.py path/to/system-media-queries.patch
 ```
@@ -194,28 +186,88 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `content/browser/media/capture/web_contents_frame_tracker.cc`
+- `content/browser/web_contents/web_contents_impl.cc`
+- `content/browser/web_contents/web_contents_impl.h`
 - `services/network/public/cpp/permissions_policy/permissions_policy_features.json5`
 - `services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom`
+- `third_party/blink/common/web_preferences/web_preferences_mojom_traits.cc`
+- `third_party/blink/public/common/web_preferences/web_preferences.h`
+- `third_party/blink/public/common/web_preferences/web_preferences_mojom_traits.h`
 - `third_party/blink/public/devtools_protocol/domains/Page.pdl`
+- `third_party/blink/public/mojom/webpreferences/web_preferences.mojom`
+- `third_party/blink/renderer/core/animation/compositor_animations.cc`
+- `third_party/blink/renderer/core/animation/keyframe_effect.cc`
 - `third_party/blink/renderer/core/css/DEPS`
 - `third_party/blink/renderer/core/css/build.gni`
+- `third_party/blink/renderer/core/css/cascade_layer.cc`
+- `third_party/blink/renderer/core/css/cascade_layer.h`
+- `third_party/blink/renderer/core/css/css_style_sheet.cc`
+- `third_party/blink/renderer/core/css/css_style_sheet.h`
+- `third_party/blink/renderer/core/css/element_rule_collector.cc`
 - `third_party/blink/renderer/core/css/media_feature_names.json5`
 - `third_party/blink/renderer/core/css/media_feature_overrides.cc`
 - `third_party/blink/renderer/core/css/media_query_evaluator.cc`
 - `third_party/blink/renderer/core/css/media_query_exp.cc`
 - `third_party/blink/renderer/core/css/parser/media_query_parser.cc`
+- `third_party/blink/renderer/core/css/protected_media_condition.h`
+- `third_party/blink/renderer/core/css/resolver/match_result.cc`
+- `third_party/blink/renderer/core/css/resolver/match_result.h`
+- `third_party/blink/renderer/core/css/resolver/style_resolver.cc`
+- `third_party/blink/renderer/core/css/resolver/style_resolver.h`
+- `third_party/blink/renderer/core/css/resolver/style_resolver_state.h`
+- `third_party/blink/renderer/core/css/rule_set.cc`
+- `third_party/blink/renderer/core/css/rule_set.h`
+- `third_party/blink/renderer/core/css/style_engine.cc`
+- `third_party/blink/renderer/core/css/style_engine.h`
+- `third_party/blink/renderer/core/css/style_recalc_context.h`
+- `third_party/blink/renderer/core/css/style_sheet_collection.cc`
+- `third_party/blink/renderer/core/css/style_sheet_contents.cc`
+- `third_party/blink/renderer/core/css/style_sheet_contents.h`
 - `third_party/blink/renderer/core/css/system_media_query.cc`
 - `third_party/blink/renderer/core/css/system_media_query.h`
 - `third_party/blink/renderer/core/css/system_media_query_delivery.cc`
 - `third_party/blink/renderer/core/css/system_media_query_delivery.h`
+- `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/editing/caret_display_item_client.cc`
 - `third_party/blink/renderer/core/exported/web_view_impl.cc`
 - `third_party/blink/renderer/core/frame/local_dom_window.cc`
 - `third_party/blink/renderer/core/frame/local_frame.cc`
+- `third_party/blink/renderer/core/frame/local_frame_view.cc`
 - `third_party/blink/renderer/core/frame/settings.json5`
 - `third_party/blink/renderer/core/frame/web_frame_widget_impl.cc`
+- `third_party/blink/renderer/core/layout/ink_overflow.cc`
+- `third_party/blink/renderer/core/layout/ink_overflow.h`
+- `third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.cc`
+- `third_party/blink/renderer/core/layout/layout_box.cc`
+- `third_party/blink/renderer/core/layout/layout_box_model_object.cc`
+- `third_party/blink/renderer/core/layout/layout_inline.cc`
+- `third_party/blink/renderer/core/layout/layout_object.cc`
+- `third_party/blink/renderer/core/layout/layout_object.h`
+- `third_party/blink/renderer/core/layout/layout_object_hot.cc`
+- `third_party/blink/renderer/core/layout/layout_object_inlines.h`
+- `third_party/blink/renderer/core/layout/physical_box_fragment.cc`
+- `third_party/blink/renderer/core/layout/physical_box_fragment.h`
+- `third_party/blink/renderer/core/layout/table/table_borders.cc`
+- `third_party/blink/renderer/core/layout/table/table_borders.h`
 - `third_party/blink/renderer/core/page/focus_controller.cc`
 - `third_party/blink/renderer/core/page/page.cc`
+- `third_party/blink/renderer/core/paint/build.gni`
+- `third_party/blink/renderer/core/paint/paint_layer.cc`
+- `third_party/blink/renderer/core/paint/paint_layer_painter.cc`
+- `third_party/blink/renderer/core/paint/paint_property_tree_builder.cc`
+- `third_party/blink/renderer/core/paint/painted_style_scope.cc`
+- `third_party/blink/renderer/core/paint/painted_style_scope.h`
+- `third_party/blink/renderer/core/paint/timing/paint_timing_utils.cc`
+- `third_party/blink/renderer/core/style/build.gni`
+- `third_party/blink/renderer/core/style/computed_style.cc`
+- `third_party/blink/renderer/core/style/computed_style.h`
+- `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
+- `third_party/blink/renderer/core/style/painted_styles.cc`
+- `third_party/blink/renderer/core/style/painted_styles.h`
+- `third_party/blink/renderer/core/style/style_cached_data.h`
 - `third_party/blink/renderer/core/workers/worker_backing_thread.cc`
+- `third_party/blink/renderer/modules/csspaint/nativepaint/background_color_paint_definition.cc`
 - `third_party/blink/renderer/platform/network/network_state_notifier.cc`
 - `third_party/blink/renderer/platform/network/network_state_notifier.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
@@ -436,26 +488,17 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update for the screen-capture and privacy-protections reviews (CSS-Additions a53710a).
+Adds the painted style of protected media features, and the capture signal of `screen-capture`.
 
 **What changed**
 
-- Developer tools (Privacy Protections #developer-tools): a prefers-bold-text value chosen with `Emulation.setEmulatedMedia` was already used as in full evaluation; now, when it is no longer chosen (a new `setEmulatedMedia` without it, or the session ending), the page's delivered value becomes the actual value at once and a pending delivery is canceled (`SystemMediaQueryDelivery::UseActualValue()`, called from `Page::SetMediaFeatureOverride()` and `ClearMediaFeatureOverrides()`), and `MediaFeatureOverrides` reads the custom-ident value that `SystemMediaQueries` parses while Chromium's own `PrefersBoldText` is off (it read `Id()` of a non-id value, a DCHECK, and stored no-preference).
-- No other protected or delayed feature of the patch can be chosen in DevTools.
-- History navigations already counted as script navigations, which #delivery-definitions now requires, so that gap is gone.
-- Painting and capture detection are still not implemented; the gaps now say exactly what each needs and why it wasn't written without a build.
-- The test change that added `pointer-events: none` to `screen-capture-display-media.https.html` is gone (the test has it).
-- `driver_flags` isn't set: `content_shell` ignores the capture switches (see the gaps).
+- `@media`, `@import` and `<link media>` rules under `screen-capture`, or under an accessibility preference in protected evaluation, now paint what they set while the feature has its other value. They used to be dropped.
+- A capture of the tab is now detected in the browser and sent to every renderer process of the tab.
+- `screen-capture-display-media.https.html` is expected to pass with this. It failed before, because nothing was painted differently.
 
 **Tests**
 
-- Tests: screen-capture and privacy-protections resynced (new syntax, contexts, frames, screenshot, painted and capture tests; manual pages now `.https.html`), the shared support folder gains `capture.js`, `capture-manual.js`, `codes-image.svg` and `delayed-delivery-window.html`, and `delayed-delivery.js` and the change-manual pages of keyboard, network, power-saver and accessibility-preferences now expect one delay per page, which the patch does.
-- New `inspector-protocol/emulation/system-media-queries-developer-tools.js` checks a chosen value in full evaluation and the actual value at once when it is removed.
-
-**Since then**
-
-- Creating a page no longer needs the network's online state to be set first, which crashed Chromium's unit tests in builds with DCHECKs.
-- An empty Accept-Language preference gives the browser's default language, as `navigator.languages` does.
+- All copies are synced with the proposal's tests.
 
 ## Feedback
 

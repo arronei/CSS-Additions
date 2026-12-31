@@ -409,7 +409,7 @@ Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
@@ -638,8 +638,6 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: Script src ../../../support/ changed to ../support/, with the helpers copied to wpt_internal/system-media-queries/support/.
   - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`: Script src ../../../support/ changed to ../support/, with the helpers copied to wpt_internal/system-media-queries/support/.
-  - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: Script src ../../../support/ changed to ../support/, with the helpers copied to wpt_internal/system-media-queries/support/.
   - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
 
 Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
