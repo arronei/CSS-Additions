@@ -183,10 +183,12 @@ Subtest names are quoted exactly. A name that ends with "…" stands for every s
 
 ## Changes to existing subtests (needs owner approval)
 
-No assertion was changed, removed, or loosened, no subtest was renamed, and no existing subtest was found to be wrong.
+One assertion contradicted the spec and was corrected on 2026-12-31. No other assertion was changed, removed, or loosened, and no
+subtest was renamed.
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
+| external-query-set.https.html: "two names for one source get two objects, which report the same question" | The second object had to get two `change` events, for `pending` and `true`. | Its `status` has to be `pending` from the start, and it gets one event, for `true`. | A style sheet already needs the question when `get()` makes the object, so its status is `pending` from the start (#dom-externalquery-status), and `change` fires only when the status changes (#dom-externalquery-onchange). |
 | conditions.https.html: "param() asks only with values written literally in the style sheet" | The cleanup was `() => delete …dataset.which`, which returns `true`. | `() => { delete …dataset.which; }`, which returns nothing. No assertion changed. | testharness.js accepts only `undefined` or a promise from a cleanup function in a `promise_test()`. It ended the whole file with a harness error, in every browser, after that subtest's assertions had run, and the file's last two subtests didn't run. |
 
 The whole file script.https.html also has `setup({ allow_uncaught_exception: true });` at its start, which the owner
