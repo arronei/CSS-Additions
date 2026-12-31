@@ -1,13 +1,16 @@
-From 6e00ea6e33f1e0ce0b59b69378fae41d602431b6 Mon Sep 17 00:00:00 2001
+From efe179307287c16a14d3531814b0b08ee8b0cdaa Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:46:43 -0800
-Subject: [PATCH] [WPI] ::tooltip pseudo-element
+Subject: [PATCH] [WPI] tooltip pseudo-element
 
 Adds the ::tooltip pseudo-element (parsing, ::part()::tooltip, cascade
 with a tooltip-property filter, a user agent style sheet and
 getComputedStyle()) and the TooltipText/TooltipBackground system colors,
 gated on the TooltipPseudo runtime feature (implied by CSSAdditions).
-Tests are in web_tests/wpt_internal/tooltip-pseudo/.
+With the feature on, the engine draws the tooltip of a title itself, in
+the top layer (core/dom/tooltip_controller.h), instead of asking the
+browser for a native one. Tests are in
+web_tests/wpt_internal/tooltip-pseudo/.
 
 Not upstreamed: an experiment published by Web Platform Incubator (WPI).
 ---
@@ -17,9 +20,11 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  third_party/blink/public/BUILD.gn             |   1 +
  third_party/blink/public/blink_resources.grd  |   1 +
  .../public/devtools_protocol/domains/DOM.pdl  |   1 +
- .../build/scripts/core/css/css_properties.py  | 100 +++++
+ .../build/scripts/core/css/css_properties.py  | 100 +++
  .../templates/css_properties.h.tmpl           |   1 +
- .../core/css/css_default_style_sheets.cc      |  21 ++
+ .../core/animation/css/css_animations.cc      |  10 +
+ .../core/animation/document_animations.cc     |   6 +
+ .../core/css/css_default_style_sheets.cc      |  21 +
  .../core/css/css_default_style_sheets.h       |   5 +
  .../blink/renderer/core/css/css_selector.cc   |  17 +
  .../blink/renderer/core/css/css_selector.h    |   4 +
@@ -32,42 +37,129 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../core/css/properties/css_property.h        |  11 +-
  .../core/css/properties/longhands/variable.h  |   1 +
  .../core/css/resolver/cascade_expansion.cc    |   8 +
- .../core/css/resolver/style_adjuster.cc       |   5 +
+ .../css/resolver/element_style_resources.cc   |  54 +-
+ .../css/resolver/element_style_resources.h    |   8 +
+ .../core/css/resolver/style_adjuster.cc       |  16 +
  .../core/css/resolver/style_cascade.cc        |  12 +
- .../core/css/resolver/style_resolver.cc       |   2 +
+ .../core/css/resolver/style_resolver.cc       |  24 +-
+ .../core/css/resolver/style_resolver_state.cc |  19 +
+ .../core/css/resolver/style_resolver_state.h  |   4 +
  .../blink/renderer/core/css/rule_set.cc       |   6 +
  .../renderer/core/css/selector_checker.cc     |   2 +
+ .../renderer/core/css/selector_filter.cc      |   2 +
  .../blink/renderer/core/css/style_color.cc    |   3 +
- .../blink/renderer/core/css/tooltip.css       |  31 ++
+ .../blink/renderer/core/css/tooltip.css       |  31 +
  .../renderer/core/css/valid_property_filter.h |   5 +
- .../blink/renderer/core/dom/element.cc        |  65 +++-
- third_party/blink/renderer/core/dom/element.h |   3 +
+ third_party/blink/renderer/core/dom/build.gni |   2 +
+ .../blink/renderer/core/dom/container_node.h  |   2 +
+ .../blink/renderer/core/dom/document.cc       |  21 +-
+ .../blink/renderer/core/dom/element.cc        | 123 +++-
+ third_party/blink/renderer/core/dom/element.h |  17 +
+ .../renderer/core/dom/layout_tree_builder.cc  |   4 +-
+ .../blink/renderer/core/dom/pseudo_element.cc |   8 +
+ .../renderer/core/dom/pseudo_element_data.h   |   2 +
+ .../renderer/core/dom/tooltip_controller.cc   | 622 ++++++++++++++++++
+ .../renderer/core/dom/tooltip_controller.h    | 173 +++++
+ .../renderer/core/input/event_handler.cc      |  40 ++
+ .../core/input/keyboard_event_manager.cc      |  13 +
  .../core/inspector/inspector_dom_agent.cc     |   5 +
- .../renderer/core/layout/layout_theme.cc      |  18 +
- .../core/style/computed_style_constants.h     |   3 +
+ .../renderer/core/layout/layout_theme.cc      |  20 +
+ .../core/layout/out_of_flow_layout_part.cc    |  18 +
+ .../blink/renderer/core/page/chrome_client.cc |  34 +
+ .../core/style/computed_style_constants.h     |   4 +
+ .../renderer/core/svg/svg_title_element.cc    |  12 +
+ .../accessibility/ax_object_cache_impl.cc     |   3 +
  .../platform/runtime_enabled_features.json5   |  14 +
- .../wpt_internal/tooltip-pseudo/README.md     |  64 ++++
- .../tooltip-pseudo/REQUIREMENTS.md            | 272 ++++++++++++++
+ .../wpt_internal/tooltip-pseudo/README.md     |  64 ++
+ .../tooltip-pseudo/REQUIREMENTS.md            | 272 ++++++++
  .../tooltip-pseudo/baseline-passes.json       |  14 +
- .../tooltip-pseudo/edge-cases.html            | 191 ++++++++++
- .../tooltip-pseudo/support/helpers.js         | 134 +++++++
+ .../displayed-ancestor-title-ref.html         |   7 +
+ .../displayed-ancestor-title.html             |  23 +
+ .../tooltip-pseudo/displayed-box-ref.html     |   7 +
+ .../tooltip-pseudo/displayed-box.html         |  18 +
+ .../displayed-element-removed.html            |  26 +
+ .../tooltip-pseudo/displayed-escape.html      |  23 +
+ .../displayed-hoverable-ref.html              |   7 +
+ .../tooltip-pseudo/displayed-hoverable.html   |  23 +
+ .../tooltip-pseudo/displayed-iframe-ref.html  |   7 +
+ .../tooltip-pseudo/displayed-iframe.html      |  22 +
+ .../tooltip-pseudo/displayed-image-ref.html   |  10 +
+ .../tooltip-pseudo/displayed-image.html       |  26 +
+ .../displayed-keyboard-focus-ref.html         |   7 +
+ .../displayed-keyboard-focus.html             |  21 +
+ .../displayed-line-feed-ref.html              |   7 +
+ .../tooltip-pseudo/displayed-line-feed.html   |  18 +
+ .../displayed-max-inline-size-ref.html        |   7 +
+ .../displayed-max-inline-size.html            |  21 +
+ .../tooltip-pseudo/displayed-none-ref.html    |   6 +
+ .../tooltip-pseudo/displayed-not-exposed.html |  52 ++
+ .../displayed-pointer-leaves.html             |  23 +
+ .../tooltip-pseudo/displayed-press.html       |  31 +
+ .../displayed-svg-title-ref.html              |   7 +
+ .../tooltip-pseudo/displayed-svg-title.html   |  22 +
+ .../displayed-title-changes-ref.html          |   7 +
+ .../displayed-title-changes.html              |  22 +
+ .../displayed-title-removed.html              |  22 +
+ .../displayed-top-layer-ref.html              |  10 +
+ .../tooltip-pseudo/displayed-top-layer.html   |  26 +
+ .../displayed-window-edge-ref.html            |  10 +
+ .../tooltip-pseudo/displayed-window-edge.html |  21 +
+ .../tooltip-pseudo/edge-cases.html            | 191 ++++++
+ .../tooltip-pseudo/support/displayed.css      |  12 +
+ .../tooltip-pseudo/support/displayed.js       |  33 +
+ .../tooltip-pseudo/support/helpers.js         | 134 ++++
  .../tooltip-pseudo/support/tip.svg            |   1 +
- .../tooltip-pseudo/tooltip-accessibility.html |  41 +++
- .../tooltip-pseudo/tooltip-cascade.html       | 148 ++++++++
- .../tooltip-computed-style.html               | 226 ++++++++++++
- .../tooltip-pseudo/tooltip-images.html        |  65 ++++
- .../tooltip-pseudo/tooltip-manual.html        | 347 ++++++++++++++++++
- .../tooltip-pseudo/tooltip-no-box.html        |  57 +++
- .../tooltip-pseudo/tooltip-parsing.html       |  75 ++++
- .../tooltip-pseudo/tooltip-properties.html    | 241 ++++++++++++
- .../tooltip-pseudo/tooltip-system-colors.html |  56 +++
+ .../tooltip-pseudo/tooltip-accessibility.html |  41 ++
+ .../tooltip-pseudo/tooltip-cascade.html       | 148 +++++
+ .../tooltip-computed-style.html               | 226 +++++++
+ .../tooltip-pseudo/tooltip-images.html        |  65 ++
+ .../tooltip-pseudo/tooltip-manual.html        | 347 ++++++++++
+ .../tooltip-pseudo/tooltip-no-box.html        |  57 ++
+ .../tooltip-pseudo/tooltip-parsing.html       |  75 +++
+ .../tooltip-pseudo/tooltip-properties.html    | 241 +++++++
+ .../tooltip-pseudo/tooltip-system-colors.html |  56 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 51 files changed, 2324 insertions(+), 8 deletions(-)
+ 105 files changed, 4065 insertions(+), 16 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/tooltip.css
+ create mode 100644 third_party/blink/renderer/core/dom/tooltip_controller.cc
+ create mode 100644 third_party/blink/renderer/core/dom/tooltip_controller.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-element-removed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-escape.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-none-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-pointer-leaves.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-press.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-removed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.css
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/helpers.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/tip.svg
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-accessibility.html
@@ -81,7 +173,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-system-colors.html
 
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index a306559577d2c..87238b44805c9 100644
+index a306559577d2cb56a9d64c28e360cc9d9d1d18d4..87238b44805c91d03a6ee048d1c052c175e90728 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -5374,6 +5374,9 @@ const FeatureEntry kFeatureEntries[] = {
@@ -95,7 +187,7 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index 0fdfe4ba40fcf..a39c0e2670c8f 100644
+index 0fdfe4ba40fcf77db0df15db158f69ca4f599bda..a39c0e2670c8f013ec83364fe579926a99ee2730 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
 @@ -3846,6 +3846,13 @@
@@ -113,7 +205,7 @@ index 0fdfe4ba40fcf..a39c0e2670c8f 100644
      "name": "enable-d3d12-video-encoder",
      "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 47919e80f5d33..98e9348513216 100644
+index 47919e80f5d33845665e08e5700e89b5df85c74f..98e93485132160ab6229ac8edf92f5d93e2497d9 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
 @@ -2679,6 +2679,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
@@ -130,7 +222,7 @@ index 47919e80f5d33..98e9348513216 100644
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
 diff --git a/third_party/blink/public/BUILD.gn b/third_party/blink/public/BUILD.gn
-index 367369e52f750..61890662bb3c3 100644
+index 367369e52f750604e691be638c1d098afa30e64b..61890662bb3c37594316722fceea956a644bf6f3 100644
 --- a/third_party/blink/public/BUILD.gn
 +++ b/third_party/blink/public/BUILD.gn
 @@ -550,6 +550,7 @@ grit("resources") {
@@ -142,7 +234,7 @@ index 367369e52f750..61890662bb3c3 100644
      "//third_party/blink/renderer/core/css/view-source.css",
      "//third_party/blink/renderer/core/skeleton/skeleton.css",
 diff --git a/third_party/blink/public/blink_resources.grd b/third_party/blink/public/blink_resources.grd
-index 9548e11b4be23..2c5bc071fad4d 100644
+index 9548e11b4be2355f1b56d62732da59e5bb7ff88e..2c5bc071fad4d55c1473d208852ce4ba5ab2d4bb 100644
 --- a/third_party/blink/public/blink_resources.grd
 +++ b/third_party/blink/public/blink_resources.grd
 @@ -27,6 +27,7 @@
@@ -154,7 +246,7 @@ index 9548e11b4be23..2c5bc071fad4d 100644
        <include name="IDR_DOCUMENTXMLTREEVIEWER_JS" file="../renderer/core/xml/DocumentXMLTreeViewer.js" type="BINDATA" compress="brotli"/>
        <include name="IDR_VALIDATION_BUBBLE_ICON" file="../renderer/core/html/forms/resources/input_alert.svg" type="BINDATA" compress="brotli"/>
 diff --git a/third_party/blink/public/devtools_protocol/domains/DOM.pdl b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
-index f96796d77438c..c8039b2f19c91 100644
+index f96796d77438c627626e4bc6ecf88f5cb69cc63e..c8039b2f19c91c026d92ab35bebaa114deb54bf8 100644
 --- a/third_party/blink/public/devtools_protocol/domains/DOM.pdl
 +++ b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
 @@ -80,6 +80,7 @@ domain DOM
@@ -166,7 +258,7 @@ index f96796d77438c..c8039b2f19c91 100644
    # Shadow root type.
    type ShadowRootType extends string
 diff --git a/third_party/blink/renderer/build/scripts/core/css/css_properties.py b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
-index 6899f248fded0..2590979d0debb 100644
+index 6899f248fded0065c4c3eaf6ccfac4d25216cdd4..2590979d0debbe8aef980faa05b97306102ca99a 100755
 --- a/third_party/blink/renderer/build/scripts/core/css/css_properties.py
 +++ b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
 @@ -29,6 +29,92 @@ PRIMITIVE_TYPES = [
@@ -284,7 +376,7 @@ index 6899f248fded0..2590979d0debb 100644
      def known_exposed(self):
          """True if the property is unconditionally web-exposed."""
 diff --git a/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl b/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
-index e6efe26eca80f..66931d0c4e3a5 100644
+index e6efe26eca80f301d335682ab9de78bc300e8f49..66931d0c4e3a59dfc25cac940ff170df601aa409 100644
 --- a/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
 +++ b/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
 @@ -56,6 +56,7 @@ namespace {{namespace}} {
@@ -295,8 +387,60 @@ index e6efe26eca80f..66931d0c4e3a5 100644
    (property.valid_for_visited and 'kValidForVisited' or ''),
    (is_surrogate and 'kSurrogate' or ''),
    (property.font and 'kAffectsFont' or ''),
+diff --git a/third_party/blink/renderer/core/animation/css/css_animations.cc b/third_party/blink/renderer/core/animation/css/css_animations.cc
+index ef71a5435e1f40241f96879dcb8a40b879817611..71c67161edbc7f16dcc52be341a442bcbd76865a 100644
+--- a/third_party/blink/renderer/core/animation/css/css_animations.cc
++++ b/third_party/blink/renderer/core/animation/css/css_animations.cc
+@@ -3900,6 +3900,12 @@ void CSSAnimations::AnimationEventDelegate::MaybeDispatch(
+     const AtomicString& event_name,
+     const AnimationTimeDelta& elapsed_time,
+     Animation* animation) {
++  // WPI: no animation events for ::tooltip, so that a page can't tell when a
++  // tooltip is displayed.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#privacy
++  if (animation_target_->GetPseudoId() == kPseudoIdTooltip) {
++    return;
++  }
+   if (animation_target_->GetDocument().HasListenerType(listener_type)) {
+     String pseudo_element_name =
+         PseudoElement::PseudoElementNameForEvents(animation_target_);
+@@ -4108,6 +4114,10 @@ void CSSAnimations::TransitionEventDelegate::EnqueueEvent(
+     const AtomicString& type,
+     const AnimationTimeDelta& elapsed_time,
+     Animation* animation) {
++  // WPI: no transition events for ::tooltip either.
++  if (transition_target_->GetPseudoId() == kPseudoIdTooltip) {
++    return;
++  }
+   String property_name =
+       property_.IsCSSCustomProperty()
+           ? property_.CustomPropertyName()
+diff --git a/third_party/blink/renderer/core/animation/document_animations.cc b/third_party/blink/renderer/core/animation/document_animations.cc
+index e59e7b3d112546375bcf33ee0eb672412270c5fc..db251c7c8b80cde6c45cca364be79689313241a4 100644
+--- a/third_party/blink/renderer/core/animation/document_animations.cc
++++ b/third_party/blink/renderer/core/animation/document_animations.cc
+@@ -47,6 +47,7 @@
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/named_animation_trigger_map.h"
+ #include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/dom/tree_scope.h"
+ #include "third_party/blink/renderer/core/execution_context/agent.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+@@ -467,6 +468,11 @@ void DocumentAnimations::GetAnimationsTargetingTreeScope(
+       if (!target || !target->isConnected())
+         continue;
+       Element* effect_target = effect->EffectTarget();
++      // WPI: getAnimations() would tell the page that a tooltip is displayed.
++      // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#privacy
++      if (effect_target && TooltipPseudoElement::Contains(*effect_target)) {
++        continue;
++      }
+       if (effect_target && effect_target != target &&
+           effect->pseudoElement().empty()) {
+         // When target() was sanitized to the host for an internal user-agent
 diff --git a/third_party/blink/renderer/core/css/css_default_style_sheets.cc b/third_party/blink/renderer/core/css/css_default_style_sheets.cc
-index 86907c9a88a9b..a1ee596e43345 100644
+index 86907c9a88a9baca8ba2ededc7b1c7291685548c..a1ee596e433458a6a1196851286fbd78bbe075f4 100644
 --- a/third_party/blink/renderer/core/css/css_default_style_sheets.cc
 +++ b/third_party/blink/renderer/core/css/css_default_style_sheets.cc
 @@ -190,6 +190,7 @@ void CSSDefaultStyleSheets::Reset() {
@@ -349,7 +493,7 @@ index 86907c9a88a9b..a1ee596e43345 100644
    visitor->Trace(rule_set_group_cache_);
  }
 diff --git a/third_party/blink/renderer/core/css/css_default_style_sheets.h b/third_party/blink/renderer/core/css/css_default_style_sheets.h
-index 43a09db6bec47..c741184256ff6 100644
+index 43a09db6bec47071b4f2dc4814f9968ad448e750..c741184256ff638f2420d2ee7017d756b5f1ff7e 100644
 --- a/third_party/blink/renderer/core/css/css_default_style_sheets.h
 +++ b/third_party/blink/renderer/core/css/css_default_style_sheets.h
 @@ -111,6 +111,10 @@ class CSSDefaultStyleSheets final
@@ -372,7 +516,7 @@ index 43a09db6bec47..c741184256ff6 100644
  
    // This is used by StyleResolver to avoid building up MatchRequests
 diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
-index 79f07052f9900..9f8fd3cc2ee0d 100644
+index 79f07052f9900ac32dad8d86203ee97cb9774cbd..9f8fd3cc2ee0d87f2c7093cf2afca8a340417f74 100644
 --- a/third_party/blink/renderer/core/css/css_selector.cc
 +++ b/third_party/blink/renderer/core/css/css_selector.cc
 @@ -480,6 +480,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
@@ -428,7 +572,7 @@ index 79f07052f9900..9f8fd3cc2ee0d 100644
      // It's possible that we should support ::slotted() after ::part().
      // (WebKit accepts it at parse time but it doesn't appear to work;
 diff --git a/third_party/blink/renderer/core/css/css_selector.h b/third_party/blink/renderer/core/css/css_selector.h
-index 3390bef3e9234..1e4294dec6558 100644
+index 3390bef3e923447931bf1a78c0428c1a67c7746a..1e4294dec65582f64a2d5b1e0f7ea06a98d8853b 100644
 --- a/third_party/blink/renderer/core/css/css_selector.h
 +++ b/third_party/blink/renderer/core/css/css_selector.h
 @@ -439,6 +439,10 @@ class CORE_EXPORT CSSSelector {
@@ -443,7 +587,7 @@ index 3390bef3e9234..1e4294dec6558 100644
      kPseudoSkeleton,
  
 diff --git a/third_party/blink/renderer/core/css/css_test_helpers.cc b/third_party/blink/renderer/core/css/css_test_helpers.cc
-index 7a1d01a4e2591..d98f7c226d00a 100644
+index 7a1d01a4e25912e17289c59ad49a0dbc3451f7cb..d98f7c226d00aadc1da0f957560cf97dfcc6686c 100644
 --- a/third_party/blink/renderer/core/css/css_test_helpers.cc
 +++ b/third_party/blink/renderer/core/css/css_test_helpers.cc
 @@ -372,6 +372,8 @@ String ToString(PseudoId pseudo_id) {
@@ -456,7 +600,7 @@ index 7a1d01a4e2591..d98f7c226d00a 100644
        return "kPseudoIdInvalid";
    }
 diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
-index fa32aebb9af2c..872f35c783682 100644
+index fa32aebb9af2c9a580bb882c95ebf86ced3c4f57..872f35c783682cab9b4e13f7cd63f11022e41750 100644
 --- a/third_party/blink/renderer/core/css/css_value_keywords.json5
 +++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
 @@ -264,6 +264,11 @@
@@ -472,7 +616,7 @@ index fa32aebb9af2c..872f35c783682 100644
      "window",
      "windowframe",
 diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-index e363eba9e8107..eebcf1c2fe96e 100644
+index e363eba9e810734810aeea9db1d32a6e837ef279..eebcf1c2fe96e2f3401533abea44a249abcfa687 100644
 --- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
 +++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
 @@ -207,6 +207,8 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
@@ -485,7 +629,7 @@ index e363eba9e8107..eebcf1c2fe96e 100644
      case CSSSelector::kPseudoLeftPage:
      case CSSSelector::kPseudoRightPage:
 diff --git a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc b/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
-index ab705f8d7d581..c5609826bc273 100644
+index ab705f8d7d581cdc34f03e9f31584393a18065ce..c5609826bc2734b3667198655617e3bd0a38781f 100644
 --- a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
 +++ b/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
 @@ -1090,6 +1090,12 @@ static ParseColorResult ParseColor(CSSPropertyID property_id,
@@ -502,7 +646,7 @@ index ab705f8d7d581..c5609826bc273 100644
      if (!IsValueAllowedInMode(value_id, parser_mode)) {
        return ParseColorResult::kFailure;
 diff --git a/third_party/blink/renderer/core/css/properties/computed_style_utils.cc b/third_party/blink/renderer/core/css/properties/computed_style_utils.cc
-index 008e82a343158..3fbe3fa1cc443 100644
+index 008e82a3431586a94efabc71b4a1552fa6b8a14a..3fbe3fa1cc4439a137d1a7603ae0d43ce3dd9fb0 100644
 --- a/third_party/blink/renderer/core/css/properties/computed_style_utils.cc
 +++ b/third_party/blink/renderer/core/css/properties/computed_style_utils.cc
 @@ -3464,13 +3464,22 @@ CSSValue* ComputedStyleUtils::ComputedTransformList(
@@ -532,7 +676,7 @@ index 008e82a343158..3fbe3fa1cc443 100644
                                 : DynamicTo<LayoutBox>(*layout_object);
  
 diff --git a/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc b/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
-index 204ff18b76327..141d711455a38 100644
+index 204ff18b76327dfa02ac24a0c7fe9cb053a4a6d9..141d711455a3815dd93f909a2225edea59ce9201 100644
 --- a/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
 +++ b/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
 @@ -2372,6 +2372,13 @@ CSSValue* ConsumeColor(CSSParserTokenStream& stream,
@@ -550,7 +694,7 @@ index 204ff18b76327..141d711455a38 100644
      if (!IsValueAllowedInMode(id, context.Mode())) {
        return nullptr;
 diff --git a/third_party/blink/renderer/core/css/properties/css_property.h b/third_party/blink/renderer/core/css/properties/css_property.h
-index 5790ee4b79e0f..af10ada7701f0 100644
+index 5790ee4b79e0f938a65753f05eef1791f7bd911a..af10ada7701f032aa1d498b909d0b2e113db6273 100644
 --- a/third_party/blink/renderer/core/css/properties/css_property.h
 +++ b/third_party/blink/renderer/core/css/properties/css_property.h
 @@ -302,6 +302,10 @@ class CORE_EXPORT CSSProperty : public CSSUnresolvedProperty {
@@ -581,7 +725,7 @@ index 5790ee4b79e0f..af10ada7701f0 100644
    // Make sure we have room for all valid CSSPropertyIDs.
    // (Using bit fields here reduces CSSProperty size from 24 to 16
 diff --git a/third_party/blink/renderer/core/css/properties/longhands/variable.h b/third_party/blink/renderer/core/css/properties/longhands/variable.h
-index b97982e468801..4d95e1be9851d 100644
+index b97982e468801983160d771028947326ac4fbf84..4d95e1be9851dc43a84c6a481990711cbb3a7482 100644
 --- a/third_party/blink/renderer/core/css/properties/longhands/variable.h
 +++ b/third_party/blink/renderer/core/css/properties/longhands/variable.h
 @@ -39,6 +39,7 @@ class CORE_EXPORT Variable : public Longhand {
@@ -593,7 +737,7 @@ index b97982e468801..4d95e1be9851d 100644
                       flags,
                   '\0') {}
 diff --git a/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc b/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
-index eb5d1fe0f2e15..2695610c266ee 100644
+index eb5d1fe0f2e15b17c53184167c788115bd7bfe25..2695610c266eef8219af26a71b7ea2d17a41418d 100644
 --- a/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
 +++ b/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
 @@ -42,6 +42,14 @@ CascadeFilter AddValidPropertiesFilter(
@@ -611,11 +755,179 @@ index eb5d1fe0f2e15..2695610c266ee 100644
    }
  }
  
+diff --git a/third_party/blink/renderer/core/css/resolver/element_style_resources.cc b/third_party/blink/renderer/core/css/resolver/element_style_resources.cc
+index 3f714f397210eab14b9f651475d3c379bdac8337..edb5700636e968a65260df4af0c6db9d46f24cd7 100644
+--- a/third_party/blink/renderer/core/css/resolver/element_style_resources.cc
++++ b/third_party/blink/renderer/core/css/resolver/element_style_resources.cc
+@@ -25,6 +25,7 @@
+ 
+ #include "third_party/blink/renderer/core/css/css_crossfade_value.h"
+ #include "third_party/blink/renderer/core/css/css_gradient_value.h"
++#include "third_party/blink/renderer/core/css/css_identifier_value.h"
+ #include "third_party/blink/renderer/core/css/css_image_set_option_value.h"
+ #include "third_party/blink/renderer/core/css/css_image_set_value.h"
+ #include "third_party/blink/renderer/core/css/css_image_value.h"
+@@ -57,7 +58,9 @@
+ #include "third_party/blink/renderer/platform/geometry/length.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/cross_origin_attribute_value.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
++#include "third_party/blink/renderer/platform/loader/fetch/resource.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
++#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+ 
+ namespace blink {
+ 
+@@ -94,12 +97,14 @@ class StyleImageLoader {
+                    ComputedStyleBuilder& builder,
+                    const CSSToLengthConversionData* conversion_data,
+                    const PreCachedContainerSizes& pre_cached_container_sizes,
+-                   float device_scale_factor)
++                   float device_scale_factor,
++                   bool may_start_fetches)
+       : document_(document),
+         builder_(builder),
+         conversion_data_(conversion_data),
+         pre_cached_container_sizes_(pre_cached_container_sizes),
+-        device_scale_factor_(device_scale_factor) {}
++        device_scale_factor_(device_scale_factor),
++        may_start_fetches_(may_start_fetches) {}
+ 
+   StyleImage* Load(CSSValue&,
+                    const CSSLengthResolver& length_resolver,
+@@ -119,14 +124,41 @@ class StyleImageLoader {
+   const CSSToLengthConversionData* conversion_data_;
+   const PreCachedContainerSizes& pre_cached_container_sizes_;
+   const float device_scale_factor_;
++  const bool may_start_fetches_;
+ };
+ 
++// WPI: whether a displayed tooltip would have to fetch the image. A data: URL
++// needs no fetch, and neither does an image that the document has loaded for
++// another value: one from a custom property gets a new value each time.
++bool NeedsFetch(const CSSImageValue& value, const Document& document) {
++  if (!value.IsCachePending(document.Fetcher())) {
++    return false;
++  }
++  const KURL url = value.UrlData().ResolveUrl(*document.GetExecutionContext());
++  if (url.ProtocolIsData()) {
++    return false;
++  }
++  const Resource* resource = document.Fetcher()->CachedResource(url);
++  return !resource || resource->ErrorOccurred();
++}
++
++StyleImage* TransparentStyleImage() {
++  return MakeGarbageCollected<StyleGeneratedImage>(
++      *MakeGarbageCollected<cssvalue::CSSColorImageValue>(
++          CSSIdentifierValue::Create(CSSValueID::kTransparent)),
++      CSSToLengthConversionData::ContainerSizes(),
++      CSSToLengthConversionData::ViewportSize());
++}
++
+ StyleImage* StyleImageLoader::Load(
+     CSSValue& value,
+     const CSSLengthResolver& length_resolver,
+     CrossOriginAttributeValue cross_origin,
+     const float override_image_resolution) {
+   if (auto* image_value = DynamicTo<CSSImageValue>(value)) {
++    if (!may_start_fetches_ && NeedsFetch(*image_value, document_)) {
++      return TransparentStyleImage();
++    }
+     return image_value->CacheImage(document_, cross_origin,
+                                    override_image_resolution);
+   }
+@@ -166,6 +198,10 @@ StyleImage* StyleImageLoader::Load(
+   if (auto* image_set_value = DynamicTo<CSSImageSetValue>(value)) {
+     StyleImage* style_image =
+         ResolveImageSet(*image_set_value, cross_origin, length_resolver);
++    if (!may_start_fetches_) {
++      // Not kept with the value, which other elements use too.
++      return MakeGarbageCollected<StyleImageSet>(style_image, image_set_value);
++    }
+     return image_set_value->CacheImage(document_.Fetcher(), style_image,
+                                        device_scale_factor_);
+   }
+@@ -432,6 +468,9 @@ StyleImage* ElementStyleResources::LoadMaskSource(CSSValue& pending_value) {
+         image_value->NormalizedFragmentIdentifier());
+     return MakeGarbageCollected<StyleMaskSourceImage>(resource, image_value);
+   }
++  if (!may_start_fetches_ && NeedsFetch(*image_value, element_.GetDocument())) {
++    return TransparentStyleImage();
++  }
+   StyleImage* image = image_value->CacheImage(element_.GetDocument(),
+                                               kCrossOriginAttributeAnonymous);
+   return MakeGarbageCollected<StyleMaskSourceImage>(
+@@ -461,7 +500,8 @@ void ElementStyleResources::LoadPendingImages(
+   // used. If we didn't null check below we'd crash since the none actually
+   // removed all background images.
+   StyleImageLoader loader(element_.GetDocument(), builder, conversion_data_,
+-                          pre_cached_container_sizes_, device_scale_factor_);
++                          pre_cached_container_sizes_, device_scale_factor_,
++                          may_start_fetches_);
+   for (CSSPropertyID property : pending_image_properties_) {
+     switch (property) {
+       case CSSPropertyID::kBackgroundImage: {
+@@ -564,7 +604,10 @@ void ElementStyleResources::LoadPendingResources(
+     ComputedStyleBuilder& builder,
+     const CSSLengthResolver& length_resolver) {
+   LoadPendingImages(builder, length_resolver);
+-  LoadPendingSVGResources(builder);
++  // Those that are loaded already are found through their CSS value.
++  if (may_start_fetches_) {
++    LoadPendingSVGResources(builder);
++  }
+ }
+ 
+ void ElementStyleResources::LoadPendingCursorImages(
+@@ -574,7 +617,8 @@ void ElementStyleResources::LoadPendingCursorImages(
+     return;
+   }
+   StyleImageLoader loader(element_.GetDocument(), builder, conversion_data_,
+-                          pre_cached_container_sizes_, device_scale_factor_);
++                          pre_cached_container_sizes_, device_scale_factor_,
++                          may_start_fetches_);
+   LoadCursorImages(loader, builder, length_resolver);
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/resolver/element_style_resources.h b/third_party/blink/renderer/core/css/resolver/element_style_resources.h
+index 5d265e41cab02d20fad7f80980399c39be1f98df..937f5f98d97cc7df0e883efc825f8acc5bfc37b1 100644
+--- a/third_party/blink/renderer/core/css/resolver/element_style_resources.h
++++ b/third_party/blink/renderer/core/css/resolver/element_style_resources.h
+@@ -69,6 +69,13 @@ class ElementStyleResources {
+   ElementStyleResources(const ElementStyleResources&) = delete;
+   ElementStyleResources& operator=(const ElementStyleResources&) = delete;
+ 
++  // WPI: displaying a tooltip must not start a fetch. An image that the
++  // originating element didn't load already is replaced with a transparent one.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#images
++  void SetMayStartFetches(bool may_start_fetches) {
++    may_start_fetches_ = may_start_fetches;
++  }
++
+   StyleImage* GetStyleImage(CSSPropertyID, const CSSValue&);
+ 
+   SVGResource* GetSVGResourceFromValue(CSSPropertyID,
+@@ -97,6 +104,7 @@ class ElementStyleResources {
+   HashSet<CSSPropertyID> pending_image_properties_;
+   HashSet<CSSPropertyID> pending_svg_resource_properties_;
+   float device_scale_factor_;
++  bool may_start_fetches_ = true;
+   // Set once per element style resolve, alongside
+   // `pre_cached_container_sizes_`. Used to resolve the units of values that
+   // generated images resolve lazily rather than during style resolution.
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..c24496f27bf69 100644
+index 1ec7400d4671243f1fca8fbcb90697602dd19ef8..c3988e46bcbbfa6cc4804989d19987388e1ceb96 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -165,6 +165,11 @@ CSSValueID GetPairedSystemColor(CSSValueID color) {
+@@ -44,6 +44,7 @@
+ #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
+ #include "third_party/blink/renderer/core/dom/pseudo_element.h"
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+@@ -165,6 +166,11 @@ CSSValueID GetPairedSystemColor(CSSValueID color) {
      case CSSValueID::kSelecteditemtext:
        return CSSValueID::kSelecteditem;
  
@@ -627,8 +939,25 @@ index 1ec7400d46712..c24496f27bf69 100644
      case CSSValueID::kGraytext:
      case CSSValueID::kInternalGrammarErrorColor:
      case CSSValueID::kInternalSpellingErrorColor:
+@@ -1295,6 +1301,16 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+     }
+   }
+ 
++  // WPI: the box of a displayed tooltip.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box
++  if (builder.StyleType() == kPseudoIdTooltip) {
++    if (const auto* tooltip =
++            DynamicTo<TooltipPseudoElement>(state.GetPseudoElement())) {
++      tooltip->AdjustBoxStyle(builder);
++      is_in_top_layer = true;
++    }
++  }
++
+   if (builder.Display() != EDisplay::kNone) {
+     // https://drafts.csswg.org/css-position-4/#top-styling
+     // Elements in the top layer must be out-of-flow positioned.
 diff --git a/third_party/blink/renderer/core/css/resolver/style_cascade.cc b/third_party/blink/renderer/core/css/resolver/style_cascade.cc
-index cbf9d2e967cd5..4671745734937 100644
+index cbf9d2e967cd53f7bab6f21bf5c4f4c70f8f52ab..4671745734937bce393f8a734b99463ce09683d0 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_cascade.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_cascade.cc
 @@ -507,6 +507,18 @@ void StyleCascade::CollectFromMatchResult() {
@@ -651,10 +980,18 @@ index cbf9d2e967cd5..4671745734937 100644
            }
          });
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-index eceaeb17ed965..484ed7361a073 100644
+index eceaeb17ed9650cb2a456252c1e1daaa3de9505b..dec73ba7ba1a86dc02113a1447a23ccdd4e8a1e2 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-@@ -173,6 +173,8 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
+@@ -103,6 +103,7 @@
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
+ #include "third_party/blink/renderer/core/dom/space_split_string.h"
+ #include "third_party/blink/renderer/core/dom/text.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+@@ -173,6 +174,8 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
      case kPseudoIdViewTransitionNew:
      case kPseudoIdSkeleton:
        return true;
@@ -663,8 +1000,116 @@ index eceaeb17ed965..484ed7361a073 100644
      default:
        return false;
    }
+@@ -626,6 +629,13 @@ void ApplyInertness(StyleResolverState& state) {
+                                              can_escape_overscroll_inertness);
+   }
+ 
++  // WPI: a displayed tooltip can't be focused, selected or found, isn't in the
++  // accessibility tree, and isn't the target of any event.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#input
++  if (state.GetPseudoId() == kPseudoIdTooltip && state.GetPseudoElement()) {
++    html_inert = true;
++  }
++
+   if (html_inert.has_value()) {
+     state.StyleBuilder().SetIsHTMLInert(html_inert.value());
+     state.StyleBuilder().SetIsHTMLInertIsInherited(false);
+@@ -2070,6 +2080,13 @@ void StyleResolver::ApplyBaseStyleNoCache(
+         style_request.matching_behavior != kMatchAllRulesExcludingSMIL);
+   }
+ 
++  // WPI: a displayed tooltip doesn't get the images that aren't loaded yet, so
++  // nothing else can use its style. See ElementStyleResources.
++  if (RuntimeEnabledFeatures::TooltipPseudoEnabled() &&
++      state.IsInDisplayedTooltip()) {
++    cascade.MutableMatchResult().SetIsCacheable(false);
++  }
++
+   const MatchResult& match_result = cascade.GetMatchResult();
+ 
+   if (IsForPseudoElement(*element, style_request)) {
+@@ -2894,7 +2911,12 @@ bool StyleResolver::ApplyAnimatedStyle(
+       (animating_element->IsSVGElement() &&
+        To<SVGElement>(animating_element)->CorrespondingElement() == &element) ||
+       DynamicTo<PseudoElement>(animating_element)
+-              ->UltimateOriginatingElement() == &element);
++              ->UltimateOriginatingElement() == &element ||
++      // WPI: a displayed tooltip is a child of the document element, and has
++      // the style of the ::tooltip of its originating element.
++      (IsA<TooltipPseudoElement>(animating_element) &&
++       &To<TooltipPseudoElement>(animating_element)->OriginatingElement() ==
++           &element));
+ 
+   if (!IsAnimationStyleChange(*animating_element) ||
+       !state.StyleBuilder().BaseData()) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc b/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc
+index 9897d9cbfc7ff3784c0baca7192b76b280749214..e483a6f2ee3188ee161ab61765267ecdc908e0d7 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc
+@@ -39,6 +39,7 @@
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+ #include "third_party/blink/renderer/core/dom/node.h"
+ #include "third_party/blink/renderer/core/dom/pseudo_element.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/highlight/highlight_pseudo_element.h"
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+ #include "third_party/blink/renderer/core/html/html_area_element.h"
+@@ -80,6 +81,12 @@ Element* ComputeStyledElement(const StyleRequest& style_request,
+     if (IsHighlightPseudoElement(style_request.pseudo_id)) {
+       return HighlightPseudoElement::FindTarget(*styled_element, style_request);
+     }
++    // WPI: a displayed ::tooltip isn't a child of its originating element, so
++    // it names itself in the request. Any other request for ::tooltip, such as
++    // getComputedStyle(), has no pseudo-element.
++    if (style_request.pseudo_id == kPseudoIdTooltip) {
++      return style_request.styled_element;
++    }
+     styled_element = styled_element->GetStyledPseudoElement(
+         style_request.pseudo_id, style_request.pseudo_argument);
+   }
+@@ -327,6 +334,14 @@ void StyleResolverState::SetLayoutParentStyle(
+   layout_parent_style_ = parent_style;
+ }
+ 
++bool StyleResolverState::IsInDisplayedTooltip() const {
++  // A ::first-line has no element of its own. The element of the box itself is
++  // the styled one; GetElement() is its originating element.
++  return TooltipPseudoElement::Contains(GetElement()) ||
++         (GetStyledElement() &&
++          TooltipPseudoElement::Contains(*GetStyledElement()));
++}
++
+ void StyleResolverState::LoadPendingResources() {
+   if (!element_style_resources_.HasPendingResources()) {
+     return;
+@@ -362,6 +377,10 @@ void StyleResolverState::LoadPendingResources() {
+     return;
+   }
+ 
++  // WPI: ::tooltip.
++  if (IsInDisplayedTooltip()) {
++    element_style_resources_.SetMayStartFetches(false);
++  }
+   element_style_resources_.LoadPendingResources(StyleBuilder(),
+                                                 CssToLengthConversionData());
+ }
+diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver_state.h b/third_party/blink/renderer/core/css/resolver/style_resolver_state.h
+index c256821ad6b698a6e6371c25c137de9ec0db02ba..6cb805086a77c1a0efca0a115d3245268b7e73cd 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_resolver_state.h
++++ b/third_party/blink/renderer/core/css/resolver/style_resolver_state.h
+@@ -186,6 +186,10 @@ class CORE_EXPORT StyleResolverState {
+ 
+   void LoadPendingResources();
+ 
++  // WPI: whether this is the style of the box of a displayed ::tooltip, or of
++  // something in it.
++  bool IsInDisplayedTooltip() const;
++
+   StyleImage* GetStyleImage(CSSPropertyID, const CSSValue&);
+   SVGResource* GetSVGResource(CSSPropertyID, const cssvalue::CSSURIValue&);
+ 
 diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
-index e38820b414b23..a4cdc70d96fcc 100644
+index e38820b414b239f42e0b08729c553df8a06d0b47..a4cdc70d96fcc4cf59b8c3333f7ca9f420df33c8 100644
 --- a/third_party/blink/renderer/core/css/rule_set.cc
 +++ b/third_party/blink/renderer/core/css/rule_set.cc
 @@ -104,6 +104,10 @@ static inline ValidPropertyFilter DetermineValidPropertyFilter(
@@ -688,7 +1133,7 @@ index e38820b414b23..a4cdc70d96fcc 100644
        NOTREACHED()
            << "Don't forget to add new pseudo-element type in this switch "
 diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
-index 7fc990ba92956..de7b7fe21f253 100644
+index 7fc990ba929562929d502609d5ca83446f10dcd9..de7b7fe21f2539beeae99eb76b1a30282e420116 100644
 --- a/third_party/blink/renderer/core/css/selector_checker.cc
 +++ b/third_party/blink/renderer/core/css/selector_checker.cc
 @@ -851,6 +851,8 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
@@ -700,8 +1145,21 @@ index 7fc990ba92956..de7b7fe21f253 100644
    }
  }
  
+diff --git a/third_party/blink/renderer/core/css/selector_filter.cc b/third_party/blink/renderer/core/css/selector_filter.cc
+index 9866153bfe69c66a5154811cead81ff23d854b9e..7aeecaab2962093a50dff32fee9f5eeb21205ade 100644
+--- a/third_party/blink/renderer/core/css/selector_filter.cc
++++ b/third_party/blink/renderer/core/css/selector_filter.cc
+@@ -291,6 +291,8 @@ void SelectorFilter::PushParent(Element& parent) {
+ #if DCHECK_IS_ON()
+   if (parent_stack_.empty()) {
+     DCHECK(parent == parent.GetDocument().documentElement() ||
++           // WPI: the shadow tree of a displayed ::tooltip.
++           parent.GetPseudoId() == kPseudoIdTooltip ||
+            parent.IsSkeletonPseudoElement());
+   } else if (parent_stack_.back() != FlatTreeTraversal::ParentElement(parent) &&
+              parent_stack_.back() != parent.ParentOrShadowHostElement()) {
 diff --git a/third_party/blink/renderer/core/css/style_color.cc b/third_party/blink/renderer/core/css/style_color.cc
-index c1e34b6c886fe..d5d3835206175 100644
+index c1e34b6c886fe0c1839404eded4130cb7517e240..d5d3835206175fbad6d9736fc38c9e67c63ec549 100644
 --- a/third_party/blink/renderer/core/css/style_color.cc
 +++ b/third_party/blink/renderer/core/css/style_color.cc
 @@ -642,6 +642,9 @@ bool StyleColor::IsSystemColor(CSSValueID id) {
@@ -716,7 +1174,7 @@ index c1e34b6c886fe..d5d3835206175 100644
      default:
 diff --git a/third_party/blink/renderer/core/css/tooltip.css b/third_party/blink/renderer/core/css/tooltip.css
 new file mode 100644
-index 0000000000000..0288efc6fdfe2
+index 0000000000000000000000000000000000000000..0288efc6fdfe2825e53400307d4a3686cebf801c
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/tooltip.css
 @@ -0,0 +1,31 @@
@@ -752,7 +1210,7 @@ index 0000000000000..0288efc6fdfe2
 +   * element. https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#delay */
 +}
 diff --git a/third_party/blink/renderer/core/css/valid_property_filter.h b/third_party/blink/renderer/core/css/valid_property_filter.h
-index 288e79cd29206..f55b464c9df65 100644
+index 288e79cd2920668e9d6b94c9689aa5dab44618d8..f55b464c9df651825d06863830756fb2e0244d14 100644
 --- a/third_party/blink/renderer/core/css/valid_property_filter.h
 +++ b/third_party/blink/renderer/core/css/valid_property_filter.h
 @@ -46,6 +46,11 @@ enum class ValidPropertyFilter : unsigned {
@@ -767,11 +1225,147 @@ index 288e79cd29206..f55b464c9df65 100644
    // Defined in an @page rule.
    // See https://drafts.csswg.org/css-page-3/#page-property-list
    kPageContext,
+diff --git a/third_party/blink/renderer/core/dom/build.gni b/third_party/blink/renderer/core/dom/build.gni
+index 1a50665e5bcd7a3ab2e38a5ab68fff93ac6ccf18..d97f6a3c8465fdeb69a0a3e74181270e97f3508d 100644
+--- a/third_party/blink/renderer/core/dom/build.gni
++++ b/third_party/blink/renderer/core/dom/build.gni
+@@ -301,6 +301,8 @@ blink_core_sources_dom = [
+   "text_link_colors.h",
+   "text_visitor.h",
+   "throw_on_dynamic_markup_insertion_count_incrementer.h",
++  "tooltip_controller.cc",
++  "tooltip_controller.h",
+   "transform_source.h",
+   "transform_source_libxslt.cc",
+   "transition_pseudo_element_data.h",
+diff --git a/third_party/blink/renderer/core/dom/container_node.h b/third_party/blink/renderer/core/dom/container_node.h
+index b53d0a337e1555ddc84e8deb022f09e0f9e890ad..a6c407acfe8cf49d15a7d427b539f4fbe63402fb 100644
+--- a/third_party/blink/renderer/core/dom/container_node.h
++++ b/third_party/blink/renderer/core/dom/container_node.h
+@@ -583,6 +583,8 @@ class CORE_EXPORT ContainerNode : public Node {
+       Node& root,
+       NodeVector* post_insertion_notification_targets);
+   void NotifyNodeRemoved(Node&);
++  // WPI: removes the shadow tree of ::tooltip with it.
++  friend class TooltipPseudoElement;
+ 
+   // Defined in node-inl.h.
+   inline bool HasRestyleFlag(DynamicRestyleFlags mask) const;
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+index 975bdf096b6c051fa29fa3c517c85dc2aa9549ba..c1b196716ad2a9ca57ad2154c071e79db5ac5bef 100644
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -195,6 +195,7 @@
+ #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
+ #include "third_party/blink/renderer/core/dom/static_node_list.h"
+ #include "third_party/blink/renderer/core/dom/text_diff_range.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/dom/transform_source.h"
+ #include "third_party/blink/renderer/core/dom/tree_walker.h"
+ #include "third_party/blink/renderer/core/dom/user_action_element_traversal.h"
+@@ -2874,6 +2875,9 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
+ 
+   ProcessScheduledShadowTreeCreationsNow();
+ 
++  // WPI: hides or changes the displayed tooltip if its information changed.
++  TooltipController::Revalidate(*this);
++
+   auto advance_to_style_clean = [this]() {
+     DocumentLifecycle& lifecycle = Lifecycle();
+     if (lifecycle.GetState() < DocumentLifecycle::kStyleClean) {
+@@ -2987,6 +2991,8 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
+   style_engine.InvalidateEnvDependentStylesIfNeeded();
+   InvalidateStyleAndLayoutForFontUpdates();
+   UpdateStyleInvalidationIfNeeded();
++  // WPI: the style of ::tooltip depends on its originating element.
++  TooltipController::InvalidateStyle(*this);
+   UpdateStyle();
+   GetStyleResolver().ClearResizedForViewportUnits();
+   if (svg_extensions_) {
+@@ -6466,6 +6472,11 @@ void Document::NotifyFocusedElementChanged(Element* old_focused_element,
+                                          new_focused_element);
+   }
+ 
++  // WPI: the tooltip of a focused element is hidden when the focus leaves it.
++  if (TooltipController* controller = TooltipController::FromIfExists(*this)) {
++    controller->FocusChanged();
++  }
++
+   if (GetPage()) {
+     GetPage()->GetValidationMessageClient().DidChangeFocusTo(
+         new_focused_element);
+@@ -9065,8 +9076,16 @@ void Document::AddToTopLayer(Element* element, const Element* before) {
+   CHECK(!IsScheduledForTopLayerRemoval(element));
+   CHECK(!before || top_layer_elements_.Contains(before));
+ 
++  // WPI: a displayed tooltip stays above every other element in the top layer.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle
++  if (!before && !top_layer_elements_.empty() &&
++      top_layer_elements_.back()->GetPseudoId() == kPseudoIdTooltip) {
++    before = top_layer_elements_.back();
++  }
++
+   if (before) {
+-    CHECK(element->IsBackdropPseudoElement())
++    CHECK(element->IsBackdropPseudoElement() ||
++          before->GetPseudoId() == kPseudoIdTooltip)
+         << "If this invariant changes, we might need to revisit Container "
+            "Queries for top layer elements.";
+     wtf_size_t before_position = top_layer_elements_.Find(before);
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 31202e2644b58..62110d526f206 100644
+index 31202e2644b58e4af2b69c31c35e76d281b0a056..a8df71c5cad4eda9789af66b3e1adcb2aff81f53 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -6402,6 +6402,10 @@ StyleRecalcChange Element::RecalcOwnStyle(
+@@ -174,6 +174,7 @@
+ #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
+ #include "third_party/blink/renderer/core/dom/space_split_string.h"
+ #include "third_party/blink/renderer/core/dom/text.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/dom/user_action_element_traversal.h"
+ #include "third_party/blink/renderer/core/dom/whitespace_attacher.h"
+ #include "third_party/blink/renderer/core/editing/commands/undo_stack.h"
+@@ -4150,6 +4151,11 @@ void Element::AttributeChanged(const AttributeModificationParams& params) {
+ void Element::AttributeChangedWithInvalidations(
+     const AttributeModificationParams& params) {
+   AttributeChanged(params);
++  // WPI: the title is the tooltip text of an HTML element.
++  if (params.name == html_names::kTitleAttr && IsHTMLElement() &&
++      params.old_value != params.new_value) {
++    TooltipController::TooltipTextChanged(*this);
++  }
+   GetDocument().IncDOMTreeVersion();
+   GetDocument().NotifyAttributeChanged(*this, params.name, params.old_value,
+                                        params.new_value);
+@@ -4944,6 +4950,7 @@ void Element::AttachSucceedingPseudoElements(AttachContext& context) {
+     AttachPseudoElement(kPseudoIdPickerIcon, context);
+     AttachDocumentElementSucceedingPseudoElements(context);
+     AttachPseudoElement(kPseudoIdBackdrop, context);
++    AttachPseudoElement(kPseudoIdTooltip, context);
+   }
+   UpdateFirstLetterPseudoElement(StyleUpdatePhase::kAttachLayoutTree);
+   // UpdateFirstLetterPseudoElement() may have just created the ::first-letter
+@@ -4985,6 +4992,7 @@ void Element::DetachSucceedingPseudoElements(DetachReason reason) {
+   DetachPseudoElement(kPseudoIdScrollButtonBlockEnd, reason);
+   DetachPseudoElement(kPseudoIdScrollMarkerGroupAfter, reason);
+   DetachPseudoElement(kPseudoIdBackdrop, reason);
++  DetachPseudoElement(kPseudoIdTooltip, reason);
+   DetachPseudoElement(kPseudoIdFirstLetter, reason);
+ }
+ 
+@@ -5867,6 +5875,12 @@ void Element::RecalcStyle(const StyleRecalcChange change,
+       UpdateSkeleton(child_change, child_recalc_context);
+     }
+ 
++    // WPI: after the children, because the style of a displayed ::tooltip
++    // depends on that of its originating element.
++    if (RuntimeEnabledFeatures::TooltipPseudoEnabled() && IsDocumentElement()) {
++      UpdateTooltip(child_change, child_recalc_context);
++    }
++
+     if (need_to_check_pseudos) {
+       UpdatePseudoElement(kPseudoIdAfter, child_change, child_recalc_context);
+       if (IsA<HTMLSelectElement>(this)) {
+@@ -6402,6 +6416,10 @@ StyleRecalcChange Element::RecalcOwnStyle(
                          WebFeature::kCSSPseudoElementUsesImplicitAnchor);
        parentElement()->SetMayBeImplicitAnchor();
      }
@@ -782,18 +1376,26 @@ index 31202e2644b58..62110d526f206 100644
    }
  
    if (child_change.ReattachLayoutTree()) {
-@@ -10991,9 +10995,19 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
+@@ -6612,6 +6630,7 @@ void Element::RebuildLayoutTree(WhitespaceAttacher& whitespace_attacher) {
+       if (has_pseudo_elements) {
+         RebuildTransitionLayoutTree(*child_attacher);
+         RebuildPseudoElementLayoutTree(kPseudoIdSkeleton, *child_attacher);
++        RebuildPseudoElementLayoutTree(kPseudoIdTooltip, *child_attacher);
+       }
+       RebuildOverscrollAreaLayoutTree(*child_attacher);
+       if (has_pseudo_elements) {
+@@ -10991,9 +11010,19 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
      return nullptr;
    }
  
 -  if (const ComputedStyle* pseudo_element_style =
 -          element_style->GetCachedPseudoElementStyle(pseudo_element_specifier,
 -                                                     pseudo_argument)) {
-+  // WPI: ::tooltip has no PseudoElement and nothing restyles the
-+  // originating element when only ::tooltip rules change, so its style isn't
-+  // cached here: getComputedStyle() resolves it each time. Its UA sheet is
-+  // loaded before resolving, so that loading it can't change the rule sets in
-+  // the middle of a resolution.
++  // WPI: getComputedStyle() doesn't use the PseudoElement of a displayed
++  // ::tooltip, and nothing restyles the originating element when only
++  // ::tooltip rules change, so the style isn't cached here: getComputedStyle()
++  // resolves it each time. Its UA sheet is loaded before resolving, so that
++  // loading it can't change the rule sets in the middle of a resolution.
 +  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed
 +  const bool is_tooltip = pseudo_element_specifier == kPseudoIdTooltip;
 +  if (is_tooltip) {
@@ -805,7 +1407,7 @@ index 31202e2644b58..62110d526f206 100644
      return pseudo_element_style;
    }
  
-@@ -11064,6 +11078,9 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
+@@ -11064,6 +11093,9 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
    const ComputedStyle* result = GetDocument().GetStyleResolver().ResolveStyle(
        this, child_recalc_context, style_request);
    DCHECK(result);
@@ -815,7 +1417,62 @@ index 31202e2644b58..62110d526f206 100644
    return element_style->AddCachedPseudoElementStyle(
        result, pseudo_element_specifier, pseudo_argument);
  }
-@@ -11931,6 +11948,48 @@ bool Element::PseudoElementStylesDependOnFunc(
+@@ -11516,6 +11548,41 @@ void Element::UpdateSkeleton(const StyleRecalcChange change,
+   }
+ }
+ 
++// WPI: ::tooltip.
++void Element::AttachTooltipPseudoElement(PseudoElement& tooltip) {
++  CHECK(IsDocumentElement());
++  CHECK(!GetPseudoElement(kPseudoIdTooltip));
++  EnsureRareData()
++      .SetPseudoElement(kPseudoIdTooltip, &tooltip)
++      .RefreshNode(*this);
++  tooltip.InsertedInto(*this);
++  tooltip.SetStyleChangeOnInsertion();
++  probe::PseudoElementCreated(&tooltip);
++}
++
++void Element::ClearTooltipPseudoElement() {
++  if (GetPseudoElement(kPseudoIdTooltip)) {
++    StyleEngine& engine = GetDocument().GetStyleEngine();
++    StyleEngine::DetachLayoutTreeScope detach_scope(engine);
++    ClearPseudoElement(kPseudoIdTooltip);
++    // Not during a lifecycle update, as with ::skeleton.
++    engine.ChildrenRemoved(*this);
++  }
++}
++
++void Element::UpdateTooltip(const StyleRecalcChange change,
++                            const StyleRecalcContext& context) {
++  if (PseudoElement* tooltip = GetPseudoElement(kPseudoIdTooltip)) {
++    if (change.ShouldUpdatePseudoElement(*tooltip)) {
++      // The document element isn't a container for what is in the tooltip. The
++      // tooltip finds the containers of its originating element itself.
++      StyleRecalcContext tooltip_context(context);
++      tooltip_context.size_container = nullptr;
++      tooltip->RecalcStyle(change, tooltip_context);
++    }
++  }
++}
++
+ PseudoElement* Element::UpdatePseudoElement(
+     PseudoId pseudo_id,
+     const StyleRecalcChange change,
+@@ -11771,6 +11838,12 @@ Element* Element::GetStyledPseudoElement(
+     StyleRequest request(pseudo_id, nullptr, nullptr, pseudo_argument);
+     return HighlightPseudoElement::FindTarget(*this, request);
+   }
++  // WPI: a displayed ::tooltip hangs off the document element whatever its
++  // originating element is, and getComputedStyle() doesn't use its box.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed
++  if (pseudo_id == kPseudoIdTooltip) {
++    return nullptr;
++  }
+   if (!IsTransitionPseudoElement(pseudo_id)) {
+     if (pseudo_id == kPseudoIdScrollMarkerGroup) {
+       if (const ComputedStyle* style = GetComputedStyle()) {
+@@ -11931,6 +12004,50 @@ bool Element::PseudoElementStylesDependOnFunc(
    return false;
  }
  
@@ -824,17 +1481,19 @@ index 31202e2644b58..62110d526f206 100644
 +// fetched then, as its own background-image would be, never when a tooltip is
 +// displayed.
 +// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#images
-+// TODO: arronei: this resolves the ::tooltip style for every rendered HTML
-+// element with a title on each of its style recalcs, even when no author rule
-+// for ::tooltip exists, and doesn't cover the tooltip of an SVG <title> child.
++// TODO: arronei: this resolves the ::tooltip style for every rendered element
++// with a title on each of its style recalcs, even when no author rule for
++// ::tooltip exists.
 +void Element::LoadTooltipResources(
 +    const ComputedStyle& style,
 +    const StyleRecalcContext& style_recalc_context) {
-+  if (!IsHTMLElement() || style.Display() == EDisplay::kNone) {
++  // Nothing in a displayed tooltip has a tooltip.
++  if (style.Display() == EDisplay::kNone ||
++      TooltipPseudoElement::Contains(*this)) {
 +    return;
 +  }
-+  const AtomicString& title = FastGetAttribute(html_names::kTitleAttr);
-+  if (title.IsNull() || title.GetString().ContainsOnlyWhitespaceOrEmpty()) {
++  const String title = TooltipController::TooltipText(*this);
++  if (title.ContainsOnlyWhitespaceOrEmpty()) {
 +    return;
 +  }
 +  if (style.GetCachedPseudoElementStyle(kPseudoIdTooltip)) {
@@ -855,7 +1514,7 @@ index 31202e2644b58..62110d526f206 100644
 +    return;
 +  }
 +  // The fonts the tooltip's text needs.
-+  tooltip_style->GetFont()->WillUseFontData(title.GetString());
++  tooltip_style->GetFont()->WillUseFontData(title);
 +  // Kept with the element's style, so that the images it fetches stay in use.
 +  style.AddCachedPseudoElementStyle(tooltip_style, kPseudoIdTooltip,
 +                                    g_null_atom);
@@ -865,10 +1524,37 @@ index 31202e2644b58..62110d526f206 100644
      PseudoId pseudo_id,
      const AtomicString& pseudo_argument) {
 diff --git a/third_party/blink/renderer/core/dom/element.h b/third_party/blink/renderer/core/dom/element.h
-index a8b019f4933c4..b87baa30fe650 100644
+index fc26da6347bb435004e32c65b9b1dc44def7de94..eef20a97067783f24b9a913455c7fd92cd96164f 100644
 --- a/third_party/blink/renderer/core/dom/element.h
 +++ b/third_party/blink/renderer/core/dom/element.h
-@@ -2532,6 +2532,9 @@ class CORE_EXPORT Element : public ContainerNode {
+@@ -206,6 +206,14 @@ using AttributeNamesView =
+ 
+ using ColumnPseudoElementsVector = GCedHeapVector<Member<ColumnPseudoElement>>;
+ 
++// WPI: fills the shadow tree of a displayed ::tooltip with something else than
++// the tooltip text. Returns false if it didn't. tooltip-template sets it.
++// https://arronei.github.io/CSS-Additions/tooltip-template/
++using FillTooltipCallback = bool (*)(Element& originating_element,
++                                     ShadowRoot&,
++                                     const String& text);
++inline FillTooltipCallback g_fill_tooltip = nullptr;
++
+ enum SpellcheckAttributeState {
+   kSpellcheckAttributeTrue,
+   kSpellcheckAttributeFalse,
+@@ -2286,6 +2294,11 @@ class CORE_EXPORT Element : public ContainerNode {
+   void ClearSkeletonPseudo();
+   PseudoElement& EnsureSkeletonPseudo();
+ 
++  // WPI: a displayed ::tooltip is a child of the document element.
++  // See TooltipPseudoElement.
++  void AttachTooltipPseudoElement(PseudoElement&);
++  void ClearTooltipPseudoElement();
++
+  protected:
+   // Updates the TrackedElementSubRect on feature `kPasswordTracking` for this
+   // element.
+@@ -2537,6 +2550,9 @@ class CORE_EXPORT Element : public ContainerNode {
    // StyleRecalcChange for propagation/traversal into child nodes.
    StyleRecalcChange RecalcOwnStyle(const StyleRecalcChange,
                                     const StyleRecalcContext&);
@@ -878,8 +1564,994 @@ index a8b019f4933c4..b87baa30fe650 100644
  
    // Returns true if we should skip style recalc for the subtree because this
    // element is a container for size container queries and we are guaranteed to
+@@ -2558,6 +2574,7 @@ class CORE_EXPORT Element : public ContainerNode {
+   void UpdateColumnPseudoElements(const StyleRecalcChange,
+                                   const StyleRecalcContext&);
+   void UpdateSkeleton(const StyleRecalcChange, const StyleRecalcContext&);
++  void UpdateTooltip(const StyleRecalcChange, const StyleRecalcContext&);
+   PseudoElement* UpdatePseudoElement(
+       PseudoId,
+       const StyleRecalcChange,
+diff --git a/third_party/blink/renderer/core/dom/layout_tree_builder.cc b/third_party/blink/renderer/core/dom/layout_tree_builder.cc
+index d17de6e03657f22ba9ee8eade919f06a9335ebff..7f03519923cd29b49e691a1ee0a28251a43726b9 100644
+--- a/third_party/blink/renderer/core/dom/layout_tree_builder.cc
++++ b/third_party/blink/renderer/core/dom/layout_tree_builder.cc
+@@ -117,7 +117,9 @@ void LayoutTreeBuilderForElement::CreateLayoutObject() {
+   // https://github.com/w3c/csswg-drafts/issues/6939#issuecomment-1016671534
+   if (style_.IsRenderedInTopLayer(*node_) && context_.parent &&
+       !context_.parent->CanHaveChildren() &&
+-      node_->GetPseudoId() != kPseudoIdBackdrop) {
++      node_->GetPseudoId() != kPseudoIdBackdrop &&
++      // WPI: ::tooltip is only attached below the document element.
++      node_->GetPseudoId() != kPseudoIdTooltip) {
+     return;
+   }
+ 
+diff --git a/third_party/blink/renderer/core/dom/pseudo_element.cc b/third_party/blink/renderer/core/dom/pseudo_element.cc
+index ca1283673a4844918c1cbe2e36e4f76d6dad2fe2..23a779e5f9f1e15a4be29844876a6465b8dfed47 100644
+--- a/third_party/blink/renderer/core/dom/pseudo_element.cc
++++ b/third_party/blink/renderer/core/dom/pseudo_element.cc
+@@ -323,6 +323,12 @@ const QualifiedName& PseudoElementTagName(PseudoId pseudo_id) {
+           AtomicString::FromLiteral<"::skeleton">());
+       return *skeleton;
+     }
++    // WPI: ::tooltip, while a tooltip is displayed.
++    case kPseudoIdTooltip: {
++      static const base::NoDestructor<QualifiedName> tooltip(
++          AtomicString::FromLiteral<"::tooltip">());
++      return *tooltip;
++    }
+     default:
+       NOTREACHED();
+   }
+@@ -919,6 +925,8 @@ bool PseudoElementLayoutObjectIsNeeded(PseudoId pseudo_id,
+     case kPseudoIdOverscrollAreaParent:
+     case kPseudoIdSkeleton:
+       return true;
++    case kPseudoIdTooltip:
++      return true;
+     case kPseudoIdCheckMark:
+     case kPseudoIdBefore:
+     case kPseudoIdAfter:
+diff --git a/third_party/blink/renderer/core/dom/pseudo_element_data.h b/third_party/blink/renderer/core/dom/pseudo_element_data.h
+index dbcf734932bbf24dcabf705e375e2fa2793fc17c..b9a1d81894cede1da9f2fdd3d37fd0f5b7108f34 100644
+--- a/third_party/blink/renderer/core/dom/pseudo_element_data.h
++++ b/third_party/blink/renderer/core/dom/pseudo_element_data.h
+@@ -124,6 +124,7 @@ class PseudoElementData final : public GarbageCollected<PseudoElementData>,
+     kBackdrop,
+     kOverscrollAreaParent,
+     kSkeleton,
++    kTooltip,
+     kNumFields,
+   };
+ 
+@@ -148,6 +149,7 @@ class PseudoElementData final : public GarbageCollected<PseudoElementData>,
+     table[kPseudoIdOverscrollAreaParent] = FieldId::kOverscrollAreaParent;
+     table[kPseudoIdBackdrop] = FieldId::kBackdrop;
+     table[kPseudoIdSkeleton] = FieldId::kSkeleton;
++    table[kPseudoIdTooltip] = FieldId::kTooltip;
+     return table;
+   }();
+ 
+diff --git a/third_party/blink/renderer/core/dom/tooltip_controller.cc b/third_party/blink/renderer/core/dom/tooltip_controller.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..24f1d1cda10bee96c9e476c5c9c3d3a1aadf25a9
+--- /dev/null
++++ b/third_party/blink/renderer/core/dom/tooltip_controller.cc
+@@ -0,0 +1,622 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
++
++#include <algorithm>
++#include <cmath>
++#include <utility>
++
++#include "base/location.h"
++#include "base/time/time.h"
++#include "third_party/blink/public/common/input/web_mouse_event.h"
++#include "third_party/blink/public/common/metrics/document_update_reason.h"
++#include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
++#include "third_party/blink/renderer/core/css/style_change_reason.h"
++#include "third_party/blink/renderer/core/css/style_engine.h"
++#include "third_party/blink/renderer/core/css/style_recalc_context.h"
++#include "third_party/blink/renderer/core/css/style_request.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/element_traversal.h"
++#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
++#include "third_party/blink/renderer/core/dom/shadow_root.h"
++#include "third_party/blink/renderer/core/dom/text.h"
++#include "third_party/blink/renderer/core/frame/local_frame.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
++#include "third_party/blink/renderer/core/html_names.h"
++#include "third_party/blink/renderer/core/input/event_handler.h"
++#include "third_party/blink/renderer/core/layout/layout_object.h"
++#include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/core/svg/svg_title_element.h"
++#include "third_party/blink/renderer/platform/geometry/layout_unit.h"
++#include "third_party/blink/renderer/platform/geometry/length.h"
++#include "third_party/blink/renderer/platform/geometry/length_functions.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "ui/gfx/geometry/quad_f.h"
++#include "ui/gfx/geometry/size.h"
++
++namespace blink {
++
++namespace {
++
++// interest-delay-start: normal. The delay of the native tooltips.
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#delay
++constexpr base::TimeDelta kNormalStartDelay = base::Milliseconds(500);
++// interest-delay-end: normal, and the shortest time that is used: the pointer
++// has to be able to get from the element to the box.
++constexpr base::TimeDelta kNormalEndDelay = base::Milliseconds(300);
++
++// The user agent's maximum on max-inline-size, in CSS pixels.
++constexpr float kMaxInlineSize = 800;
++
++// Between the hot spot of the pointer and the box, in CSS pixels. Below the
++// pointer there has to be room for the arrow.
++constexpr float kBelowPointer = 20;
++constexpr float kAbovePointer = 4;
++constexpr float kFromElement = 4;
++
++bool IsBlank(const String& text) {
++  return text.ContainsOnlyWhitespaceOrEmpty();
++}
++
++bool IsFocused(const Element& element) {
++  return element.GetDocument().FocusedElement() == &element;
++}
++
++}  // namespace
++
++TooltipPseudoElement::TooltipPseudoElement(Element& document_element,
++                                           Element& originating_element,
++                                           const gfx::RectF& anchor,
++                                           bool is_for_pointer)
++    : PseudoElement(&document_element, kPseudoIdTooltip),
++      originating_element_(&originating_element),
++      anchor_(anchor),
++      is_for_pointer_(is_for_pointer) {}
++
++// static
++bool TooltipPseudoElement::Contains(const Element& element) {
++  if (element.GetPseudoId() == kPseudoIdTooltip) {
++    return true;
++  }
++  // An SVG <use> in the tree has a shadow tree of its own.
++  for (const ShadowRoot* shadow_root = element.ContainingShadowRoot();
++       shadow_root; shadow_root = shadow_root->host().ContainingShadowRoot()) {
++    if (shadow_root->host().GetPseudoId() == kPseudoIdTooltip) {
++      return true;
++    }
++  }
++  return false;
++}
++
++const ComputedStyle* TooltipPseudoElement::CustomStyleForLayoutObject(
++    const StyleRecalcContext& style_recalc_context) {
++  Element& originating_element = *originating_element_;
++  const ComputedStyle* originating_style =
++      ComputedStyle::NullifyEnsured(originating_element.GetComputedStyle());
++  if (!originating_element.isConnected() || !originating_style) {
++    // There is no tooltip for an element that isn't rendered any more.
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(GetDocument())) {
++      controller->ScheduleHide();
++    }
++    return GetComputedStyle();
++  }
++
++  // The context of the originating element, with this element's old style.
++  StyleRecalcContext context = StyleRecalcContext::FromPseudoElementAncestors(
++      originating_element, kPseudoIdTooltip);
++  context.old_style = style_recalc_context.old_style;
++  StyleRequest request(kPseudoIdTooltip, originating_style, originating_style);
++  request.styled_element = this;
++  GetDocument().GetStyleEngine().UpdateViewportSize();
++  return GetDocument().GetStyleResolver().ResolveStyle(&originating_element,
++                                                       context, request);
++}
++
++void TooltipPseudoElement::Dispose() {
++  if (TooltipController* controller =
++          TooltipController::FromIfExists(GetDocument())) {
++    controller->WillDispose(*this);
++  }
++  // The shadow tree leaves the document with this element, as that of any
++  // other host does.
++  if (ShadowRoot* shadow_root = GetShadowRoot()) {
++    DetachLayoutTree();
++    NotifyNodeRemoved(*shadow_root);
++  }
++  PseudoElement::Dispose();
++}
++
++void TooltipPseudoElement::AdjustBoxStyle(ComputedStyleBuilder& builder) const {
++  // A tooltip isn't printed.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#other-interactions
++  if (GetDocument().Printing()) {
++    builder.SetDisplay(EDisplay::kNone);
++    return;
++  }
++  // Out of flow in the viewport, shrink-to-fit. PlaceBox() replaces the
++  // offsets.
++  builder.SetOverlay(EOverlay::kAuto);
++  builder.SetPosition(EPosition::kFixed);
++  const Length zero = Length::Fixed(0);
++  builder.SetTop(zero);
++  builder.SetRight(zero);
++  builder.SetBottom(zero);
++  builder.SetLeft(zero);
++  builder.SetWidth(Length::FitContent());
++  builder.SetHeight(Length::FitContent());
++  // Everything in the box that is positioned, fixed included, is positioned in
++  // the box.
++  builder.SetContain(builder.Contain() | kContainsLayout);
++
++  // The used maximum inline size is the smaller of the author's and the user
++  // agent's. The size of the viewport limits the box too, because the box is
++  // shrink-to-fit.
++  const gfx::Size viewport = GetDocument().View()
++                                 ? GetDocument().View()->GetLayoutSize()
++                                 : gfx::Size();
++  const float maximum = kMaxInlineSize * builder.EffectiveZoom();
++  auto limit = [maximum](const Length& author, float viewport_size) {
++    if (author.IsMinContent()) {
++      return author;
++    }
++    if (!author.HasOnlyFixedAndPercent()) {
++      return Length::Fixed(maximum);
++    }
++    return Length::Fixed(
++        std::min(maximum, FloatValueForLength(author, viewport_size)));
++  };
++  if (IsHorizontalWritingMode(builder.GetWritingMode())) {
++    builder.SetMaxWidth(limit(builder.MaxWidth(), viewport.width()));
++  } else {
++    builder.SetMaxHeight(limit(builder.MaxHeight(), viewport.height()));
++  }
++}
++
++PhysicalOffset TooltipPseudoElement::PlaceBox(const PhysicalSize& viewport,
++                                              const PhysicalSize& box) const {
++  const float zoom = GetDocument().GetFrame()->LayoutZoomFactor();
++  const LayoutUnit below(anchor_.bottom() +
++                         (is_for_pointer_ ? kBelowPointer : kFromElement) *
++                             zoom);
++  const LayoutUnit above =
++      LayoutUnit(anchor_.y() -
++                 (is_for_pointer_ ? kAbovePointer : kFromElement) * zoom) -
++      box.height;
++
++  LayoutUnit left = is_for_pointer_
++                        ? LayoutUnit(anchor_.x())
++                        : LayoutUnit(anchor_.CenterPoint().x()) - box.width / 2;
++  LayoutUnit top = below;
++  if (below + box.height > viewport.height && above >= LayoutUnit()) {
++    top = above;
++  }
++  // A box that would go past an edge is moved back inside. One that doesn't
++  // fit starts at the top left corner, and the viewport clips it.
++  left = std::max(LayoutUnit(), std::min(left, viewport.width - box.width));
++  top = std::max(LayoutUnit(), std::min(top, viewport.height - box.height));
++  return PhysicalOffset(LayoutUnit(left.Round()), LayoutUnit(top.Round()));
++}
++
++void TooltipPseudoElement::Trace(Visitor* visitor) const {
++  visitor->Trace(originating_element_);
++  PseudoElement::Trace(visitor);
++}
++
++// static
++const char TooltipController::kSupplementName[] = "TooltipController";
++
++// static
++TooltipController& TooltipController::From(Page& page) {
++  TooltipController* controller =
++      Supplement<Page>::From<TooltipController>(page);
++  if (!controller) {
++    controller = MakeGarbageCollected<TooltipController>(page);
++    Supplement<Page>::ProvideTo(page, controller);
++  }
++  return *controller;
++}
++
++// static
++TooltipController* TooltipController::FromIfExists(const Document& document) {
++  if (!RuntimeEnabledFeatures::TooltipPseudoEnabled()) {
++    return nullptr;
++  }
++  Page* page = document.GetPage();
++  return page ? Supplement<Page>::From<TooltipController>(*page) : nullptr;
++}
++
++TooltipController::TooltipController(Page& page)
++    : Supplement<Page>(page),
++      show_timer_(page.GetAgentGroupScheduler().DefaultTaskRunner(),
++                  this,
++                  &TooltipController::ShowTimerFired),
++      hide_timer_(page.GetAgentGroupScheduler().DefaultTaskRunner(),
++                  this,
++                  &TooltipController::HideTimerFired) {}
++
++// static
++Element* TooltipController::TitleElementFor(Node* node) {
++  // The same walk as HitTestResult::Title().
++  for (; node; node = FlatTreeTraversal::Parent(*node)) {
++    auto* element = DynamicTo<Element>(node);
++    if (!element || TooltipText(*element).IsNull()) {
++      continue;
++    }
++    const ShadowRoot* shadow_root = element->ContainingShadowRoot();
++    if (shadow_root && shadow_root->IsUserAgent()) {
++      return nullptr;
++    }
++    return element;
++  }
++  return nullptr;
++}
++
++// static
++String TooltipController::TooltipText(const Element& element) {
++  if (element.IsHTMLElement()) {
++    return element.FastGetAttribute(html_names::kTitleAttr);
++  }
++  // The title of an SVG document is not a tooltip. Not Element::title(): it
++  // uses innerText, which updates the layout.
++  if (element.IsSVGElement() && !element.IsDocumentElement()) {
++    if (const auto* title = Traversal<SVGTitleElement>::FirstChild(element)) {
++      return title->textContent();
++    }
++  }
++  return String();
++}
++
++// static
++void TooltipController::TooltipTextChanged(Element& element) {
++  // The style recalc starts the fetches for the new tooltip, as in
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#images,
++  // and the style update before it changes the text of a displayed one.
++  if (RuntimeEnabledFeatures::TooltipPseudoEnabled() &&
++      element.GetComputedStyle() && !element.GetDocument().InStyleRecalc()) {
++    element.SetNeedsStyleRecalc(
++        kLocalStyleChange,
++        StyleChangeReasonForTracing::Create(style_change_reason::kAttribute));
++  }
++}
++
++// static
++void TooltipController::Revalidate(Document& document) {
++  TooltipController* controller = FromIfExists(document);
++  if (!controller || !controller->tooltip_ ||
++      controller->tooltip_->GetDocument() != document ||
++      document.InStyleRecalc() ||
++      !document.Lifecycle().StateAllowsTreeMutations()) {
++    return;
++  }
++  // The information in the tooltip is no longer valid.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag
++  const Element& element = controller->tooltip_->OriginatingElement();
++  const String text = TooltipText(element);
++  if (!element.isConnected() || element.GetDocument() != document ||
++      IsBlank(text)) {
++    controller->Hide();
++  } else if (text != controller->text_) {
++    controller->FillTooltip(text);
++  }
++}
++
++// static
++void TooltipController::InvalidateStyle(Document& document) {
++  TooltipController* controller = FromIfExists(document);
++  if (controller && controller->tooltip_ &&
++      controller->tooltip_->GetDocument() == document) {
++    controller->tooltip_->SetNeedsStyleRecalc(
++        kLocalStyleChange,
++        StyleChangeReasonForTracing::Create(style_change_reason::kPseudoClass));
++  }
++}
++
++void TooltipController::PointerMovedOver(LocalFrame& frame,
++                                         Element* title_element) {
++  // The position in the root frame, whichever frame the event was passed to.
++  const gfx::PointF point = frame.LocalFrameRoot()
++                                .GetEventHandler()
++                                .LastKnownMousePositionInRootFrame();
++  const bool has_moved = point != pointer_in_root_frame_;
++  pointer_in_root_frame_ = point;
++
++  if (title_element && IsBlank(TooltipText(*title_element))) {
++    title_element = nullptr;
++  }
++
++  // The pointer can move onto the tooltip, over whatever is under it.
++  if (IsPointerOverTooltip(point)) {
++    hide_timer_.Stop();
++    if (is_pending_for_pointer_) {
++      CancelPending();
++    }
++    return;
++  }
++
++  pointer_element_ = title_element;
++  ForgetDismissedElement();
++
++  if (tooltip_) {
++    if (title_element == &tooltip_->OriginatingElement()) {
++      hide_timer_.Stop();
++      if (is_pending_for_pointer_) {
++        CancelPending();
++      }
++      return;
++    }
++    if (is_for_pointer_) {
++      StartHideTimer();
++    }
++  }
++
++  if (!title_element || title_element == dismissed_element_) {
++    if (is_pending_for_pointer_) {
++      CancelPending();
++    }
++    return;
++  }
++
++  // The delay starts when the pointer comes to rest.
++  if (pending_element_ == title_element && !has_moved) {
++    return;
++  }
++  const ComputedStyle* style =
++      ComputedStyle::NullifyEnsured(title_element->GetComputedStyle());
++  if (!style) {
++    return;
++  }
++  base::TimeDelta delay = kNormalStartDelay;
++  if (!style->InterestDelayStart().IsNormal()) {
++    const double seconds = style->InterestDelayStart().DelaySeconds();
++    if (!std::isfinite(seconds)) {
++      if (is_pending_for_pointer_) {
++        CancelPending();
++      }
++      return;
++    }
++    delay = base::Seconds(seconds);
++  }
++  Schedule(*title_element, /*is_for_pointer=*/true, delay);
++}
++
++void TooltipController::PointerLeft() {
++  if (is_pending_for_pointer_) {
++    CancelPending();
++  }
++  pointer_element_ = nullptr;
++  ForgetDismissedElement();
++  if (tooltip_ && is_for_pointer_) {
++    StartHideTimer();
++  }
++}
++
++bool TooltipController::HandlePress(const WebMouseEvent& event) {
++  swallows_release_ = IsPointerOverTooltip(event.PositionInRootFrame());
++  // The context menu opens on the press or on the release, depending on the
++  // platform. On a Mac, the control key makes it one, too.
++  swallows_context_menu_ =
++      swallows_release_ &&
++      (event.button == WebPointerProperties::Button::kRight ||
++       (event.GetModifiers() & WebInputEvent::kControlKey));
++  if (!swallows_release_) {
++    return false;
++  }
++  Dismiss();
++  return true;
++}
++
++bool TooltipController::HandleRelease() {
++  return std::exchange(swallows_release_, false);
++}
++
++bool TooltipController::HandleContextMenu() {
++  return std::exchange(swallows_context_menu_, false);
++}
++
++void TooltipController::Dismiss() {
++  CancelPending();
++  if (tooltip_) {
++    dismissed_element_ = &tooltip_->OriginatingElement();
++    Hide();
++  }
++}
++
++void TooltipController::FocusedFromKeyboard(Element& element) {
++  if (IsBlank(TooltipText(element)) ||
++      (tooltip_ && &tooltip_->OriginatingElement() == &element)) {
++    return;
++  }
++  // Shown from a task, because this can be in the middle of focus(). This
++  // specification defines no delay for the keyboard.
++  Schedule(element, /*is_for_pointer=*/false, base::TimeDelta());
++}
++
++void TooltipController::FocusChanged() {
++  ForgetDismissedElement();
++  if (pending_element_ && !is_pending_for_pointer_ &&
++      !IsFocused(*pending_element_)) {
++    CancelPending();
++  }
++  if (tooltip_ && !is_for_pointer_ &&
++      !IsFocused(tooltip_->OriginatingElement())) {
++    ScheduleHide();
++  }
++}
++
++void TooltipController::ForgetDismissedElement() {
++  if (dismissed_element_ && dismissed_element_ != pointer_element_ &&
++      !IsFocused(*dismissed_element_)) {
++    dismissed_element_ = nullptr;
++  }
++}
++
++void TooltipController::WillDispose(TooltipPseudoElement& tooltip) {
++  if (tooltip_ == &tooltip) {
++    tooltip_ = nullptr;
++    text_ = String();
++    hide_timer_.Stop();
++  }
++}
++
++void TooltipController::ScheduleHide() {
++  hide_timer_.StartOneShot(base::TimeDelta(), FROM_HERE);
++}
++
++void TooltipController::ShowTimerFired(TimerBase*) {
++  Element* element = pending_element_;
++  const bool is_for_pointer = is_pending_for_pointer_;
++  CancelPending();
++  if (element) {
++    Show(*element, is_for_pointer);
++  }
++}
++
++void TooltipController::HideTimerFired(TimerBase*) {
++  Hide();
++}
++
++void TooltipController::StartHideTimer() {
++  if (hide_timer_.IsActive()) {
++    return;
++  }
++  base::TimeDelta delay = kNormalEndDelay;
++  const ComputedStyle* style = ComputedStyle::NullifyEnsured(
++      tooltip_->OriginatingElement().GetComputedStyle());
++  if (style && !style->InterestDelayEnd().IsNormal()) {
++    const double seconds = style->InterestDelayEnd().DelaySeconds();
++    if (!std::isfinite(seconds)) {
++      return;
++    }
++    delay = std::max(delay, base::Seconds(seconds));
++  }
++  hide_timer_.StartOneShot(delay, FROM_HERE);
++}
++
++void TooltipController::Schedule(Element& element,
++                                 bool is_for_pointer,
++                                 base::TimeDelta delay) {
++  pending_element_ = &element;
++  is_pending_for_pointer_ = is_for_pointer;
++  show_timer_.StartOneShot(delay, FROM_HERE);
++}
++
++void TooltipController::CancelPending() {
++  pending_element_ = nullptr;
++  is_pending_for_pointer_ = false;
++  show_timer_.Stop();
++}
++
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle
++void TooltipController::Show(Element& element, bool is_for_pointer) {
++  Document& document = element.GetDocument();
++  Page* page = GetSupplementable();
++  if (document.GetPage() != page || page->Paused() || !element.isConnected() ||
++      !document.IsActive() || !document.View() || document.Printing()) {
++    return;
++  }
++  document.UpdateStyleAndLayout(DocumentUpdateReason::kInput);
++
++  Element* document_element = document.documentElement();
++  const String text = TooltipText(element);
++  if (!document_element || !element.isConnected() ||
++      !ComputedStyle::NullifyEnsured(element.GetComputedStyle()) ||
++      IsBlank(text)) {
++    return;
++  }
++
++  gfx::RectF anchor;
++  if (is_for_pointer) {
++    anchor.set_origin(
++        document.View()->ConvertFromRootFrame(pointer_in_root_frame_));
++  } else {
++    LayoutObject* layout_object = element.GetLayoutObject();
++    if (!layout_object) {
++      return;
++    }
++    anchor = layout_object->AbsoluteBoundingBoxRectF();
++  }
++
++  Hide();
++  document.GetStyleEngine().EnsureUAStyleForPseudoElement(kPseudoIdTooltip);
++  tooltip_ = MakeGarbageCollected<TooltipPseudoElement>(
++      *document_element, element, anchor, is_for_pointer);
++  is_for_pointer_ = is_for_pointer;
++  document_element->AttachTooltipPseudoElement(*tooltip_);
++  document.AddToTopLayer(tooltip_);
++
++  tooltip_->EnsureUserAgentShadowRoot();
++  FillTooltip(text);
++}
++
++void TooltipController::Hide() {
++  hide_timer_.Stop();
++  if (!tooltip_) {
++    return;
++  }
++  Element* document_element = tooltip_->parentElement();
++  tooltip_ = nullptr;
++  text_ = String();
++  document_element->ClearTooltipPseudoElement();
++}
++
++void TooltipController::FillTooltip(const String& text) {
++  text_ = text;
++  ShadowRoot& shadow_root = *tooltip_->GetShadowRoot();
++  if (!g_fill_tooltip ||
++      !g_fill_tooltip(tooltip_->OriginatingElement(), shadow_root, text)) {
++    shadow_root.RemoveChildren();
++    shadow_root.AppendChild(Text::Create(shadow_root.GetDocument(), text));
++  }
++}
++
++// The box, or anything visible in it that sticks out of it. A box that is
++// fully transparent doesn't count.
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#effect
++bool TooltipController::IsPointerOverTooltip(
++    const gfx::PointF& point_in_root_frame) const {
++  if (!tooltip_) {
++    return false;
++  }
++  const LayoutObject* box = tooltip_->GetLayoutObject();
++  const LocalFrameView* view = tooltip_->GetDocument().View();
++  if (!box || !view) {
++    return false;
++  }
++  const gfx::PointF point = view->ConvertFromRootFrame(point_in_root_frame);
++  for (const LayoutObject* object = box; object;) {
++    if (object->Style().Opacity() == 0) {
++      object = object->NextInPreOrderAfterChildren(box);
++      continue;
++    }
++    if (object->Style().Visibility() == EVisibility::kVisible) {
++      Vector<gfx::QuadF> quads;
++      object->AbsoluteQuads(quads);
++      for (const gfx::QuadF& quad : quads) {
++        if (quad.Contains(point)) {
++          return true;
++        }
++      }
++    }
++    object = object->NextInPreOrder(box);
++  }
++  return false;
++}
++
++void TooltipController::Trace(Visitor* visitor) const {
++  visitor->Trace(tooltip_);
++  visitor->Trace(pending_element_);
++  visitor->Trace(pointer_element_);
++  visitor->Trace(dismissed_element_);
++  visitor->Trace(show_timer_);
++  visitor->Trace(hide_timer_);
++  Supplement<Page>::Trace(visitor);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/dom/tooltip_controller.h b/third_party/blink/renderer/core/dom/tooltip_controller.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f78a8279e064fc451cadf22f9b85cd54e253342d
+--- /dev/null
++++ b/third_party/blink/renderer/core/dom/tooltip_controller.h
+@@ -0,0 +1,173 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_DOM_TOOLTIP_CONTROLLER_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_DOM_TOOLTIP_CONTROLLER_H_
++
++#include "base/time/time.h"
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/dom/pseudo_element.h"
++#include "third_party/blink/renderer/platform/geometry/physical_offset.h"
++#include "third_party/blink/renderer/platform/geometry/physical_size.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/supplementable.h"
++#include "third_party/blink/renderer/platform/timer.h"
++#include "third_party/blink/renderer/platform/wtf/casting.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++#include "ui/gfx/geometry/point_f.h"
++#include "ui/gfx/geometry/rect_f.h"
++
++namespace blink {
++
++class ComputedStyleBuilder;
++class Document;
++class LocalFrame;
++class Node;
++class Page;
++class StyleRecalcContext;
++class WebMouseEvent;
++
++// WPI: the ::tooltip pseudo-element while its tooltip is displayed.
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle
++//
++// It hangs off the document element, as ::skeleton does, and not off its
++// originating element, which can be any element: an image, one with no box of
++// its own, or one that style recalc hasn't reached. Its style is resolved as
++// the ::tooltip of the originating element. Its box is in the top layer, above
++// everything else there, and its content is in a user agent shadow root.
++class CORE_EXPORT TooltipPseudoElement final : public PseudoElement {
++ public:
++  // The tooltip is placed near `anchor`, in the viewport of the document: the
++  // point of the pointer, or the bounds of the focused element.
++  TooltipPseudoElement(Element& document_element,
++                       Element& originating_element,
++                       const gfx::RectF& anchor,
++                       bool is_for_pointer);
++
++  // Whether this is the ::tooltip of a displayed tooltip, or in its shadow
++  // tree.
++  static bool Contains(const Element&);
++
++  Element& OriginatingElement() const { return *originating_element_; }
++
++  const ComputedStyle* CustomStyleForLayoutObject(
++      const StyleRecalcContext&) override;
++  void Dispose() override;
++
++  // The values an author can't change: what makes the box a tooltip.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box
++  void AdjustBoxStyle(ComputedStyleBuilder&) const;
++
++  // Where the box goes in its containing block, the viewport.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds
++  PhysicalOffset PlaceBox(const PhysicalSize& viewport,
++                          const PhysicalSize& box) const;
++
++  void Trace(Visitor*) const override;
++
++ private:
++  Member<Element> originating_element_;
++  const gfx::RectF anchor_;
++  const bool is_for_pointer_;
++};
++
++template <>
++struct DowncastTraits<TooltipPseudoElement> {
++  static bool AllowFrom(const Node& node) {
++    return node.GetPseudoId() == kPseudoIdTooltip;
++  }
++};
++
++// WPI: shows and hides the tooltips that ::tooltip styles. A page shows one
++// tooltip at a time, whichever of its frames it is in.
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#appearance
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#behavior
++class CORE_EXPORT TooltipController final
++    : public GarbageCollected<TooltipController>,
++      public Supplement<Page> {
++ public:
++  static const char kSupplementName[];
++
++  static TooltipController& From(Page&);
++  // Null if the page never had a tooltip to show, or without the feature.
++  static TooltipController* FromIfExists(const Document&);
++
++  // The element whose title is the tooltip of this node, or null if there is
++  // none, or if the title is on a part of a user agent control.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources
++  static Element* TitleElementFor(Node*);
++  static String TooltipText(const Element&);
++  // The tooltip text of a rendered element may have changed.
++  static void TooltipTextChanged(Element&);
++
++  // Called before each style update of the document. The first can hide the
++  // tooltip or change its text; the second marks its style dirty, because it
++  // depends on an element that isn't its parent.
++  static void Revalidate(Document&);
++  static void InvalidateStyle(Document&);
++
++  explicit TooltipController(Page&);
++
++  // The pointer moved, or what is under it changed. `title_element` is null
++  // when the pointer isn't over an element with a tooltip.
++  void PointerMovedOver(LocalFrame&, Element* title_element);
++  void PointerLeft();
++
++  // These return true if the event is for the tooltip, so that the page must
++  // not get it.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#input
++  bool HandlePress(const WebMouseEvent&);
++  bool HandleRelease();
++  bool HandleContextMenu();
++  // The Esc key. The page still gets the key.
++  void Dismiss();
++
++  void FocusedFromKeyboard(Element&);
++  void FocusChanged();
++
++  void WillDispose(TooltipPseudoElement&);
++  // Hides the tooltip soon, for a caller that can't change the tree.
++  void ScheduleHide();
++
++  void Trace(Visitor*) const override;
++
++ private:
++  void ShowTimerFired(TimerBase*);
++  void HideTimerFired(TimerBase*);
++  void StartHideTimer();
++  void Schedule(Element&, bool is_for_pointer, base::TimeDelta delay);
++  void CancelPending();
++  void Show(Element&, bool is_for_pointer);
++  void Hide();
++  void FillTooltip(const String& text);
++  void ForgetDismissedElement();
++  bool IsPointerOverTooltip(const gfx::PointF& point_in_root_frame) const;
++
++  Member<TooltipPseudoElement> tooltip_;
++  bool is_for_pointer_ = false;
++  String text_;
++
++  // Weak, so that a long delay doesn't keep a document that is gone alive.
++  WeakMember<Element> pending_element_;
++  bool is_pending_for_pointer_ = false;
++
++  // What the pointer is over, unless that is the tooltip.
++  WeakMember<Element> pointer_element_;
++  // Its tooltip was dismissed, and doesn't come back until the pointer or the
++  // focus has left the element.
++  WeakMember<Element> dismissed_element_;
++
++  gfx::PointF pointer_in_root_frame_;
++  // What is left of a press on the tooltip.
++  bool swallows_release_ = false;
++  bool swallows_context_menu_ = false;
++
++  HeapTaskRunnerTimer<TooltipController> show_timer_;
++  HeapTaskRunnerTimer<TooltipController> hide_timer_;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_DOM_TOOLTIP_CONTROLLER_H_
+diff --git a/third_party/blink/renderer/core/input/event_handler.cc b/third_party/blink/renderer/core/input/event_handler.cc
+index 6fb4f95fd21b8aa2d8741e8b6fd8de3240ceba41..a8b91cd165c6bfe43cebbaf7707afcf1fe6640c4 100644
+--- a/third_party/blink/renderer/core/input/event_handler.cc
++++ b/third_party/blink/renderer/core/input/event_handler.cc
+@@ -51,6 +51,7 @@
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+ #include "third_party/blink/renderer/core/dom/pseudo_element.h"
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+ #include "third_party/blink/renderer/core/editing/editor.h"
+ #include "third_party/blink/renderer/core/editing/frame_selection.h"
+@@ -914,6 +915,18 @@ WebInputEventResult EventHandler::HandleMousePressEvent(
+   if (mouse_event.button == WebPointerProperties::Button::kNoButton)
+     return WebInputEventResult::kHandledSuppressed;
+ 
++  // WPI: a press on a displayed tooltip hides it, and does nothing else.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#input
++  if (frame_->IsLocalRoot() && frame_->GetDocument()) {
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(*frame_->GetDocument())) {
++      if (controller->HandlePress(mouse_event)) {
++        mouse_event_manager_->InvalidateClick();
++        return WebInputEventResult::kHandledSuppressed;
++      }
++    }
++  }
++
+   capturing_mouse_events_element_ = nullptr;
+   mouse_event_manager_->HandleMousePressEventUpdateStates(mouse_event);
+   if (!frame_->View())
+@@ -1116,6 +1129,13 @@ void EventHandler::HandleMouseLeaveEvent(const WebMouseEvent& event) {
+   Page* page = frame_->GetPage();
+   if (page)
+     page->GetChromeClient().ClearToolTip(*frame_);
++  // WPI: ::tooltip.
++  if (frame_->GetDocument()) {
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(*frame_->GetDocument())) {
++      controller->PointerLeft();
++    }
++  }
+ 
+   HandleMouseMoveOrLeaveEvent(event, Vector<WebMouseEvent>(),
+                               Vector<WebMouseEvent>());
+@@ -1330,6 +1350,16 @@ WebInputEventResult EventHandler::HandleMouseReleaseEvent(
+   if (mouse_event.button == WebPointerProperties::Button::kNoButton)
+     return WebInputEventResult::kHandledSuppressed;
+ 
++  // WPI: the release of a press on a tooltip isn't for the page either.
++  if (frame_->IsLocalRoot() && frame_->GetDocument()) {
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(*frame_->GetDocument())) {
++      if (controller->HandleRelease()) {
++        return WebInputEventResult::kHandledSuppressed;
++      }
++    }
++  }
++
+   if (!mouse_event.FromTouch())
+     frame_->Selection().SetCaretBlinkingSuspended(false);
+ 
+@@ -2269,6 +2299,16 @@ WebInputEventResult EventHandler::SendContextMenuEvent(
+   if (!v)
+     return WebInputEventResult::kNotHandled;
+ 
++  // WPI: nor is the context menu of a press on a tooltip.
++  if (frame_->GetDocument()) {
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(*frame_->GetDocument())) {
++      if (controller->HandleContextMenu()) {
++        return WebInputEventResult::kHandledSuppressed;
++      }
++    }
++  }
++
+   // Clear mouse press state to avoid initiating a drag while context menu is
+   // up.
+   mouse_event_manager_->ReleaseMousePress();
+diff --git a/third_party/blink/renderer/core/input/keyboard_event_manager.cc b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
+index f81137f173c9d12dbc0326e62531a9aec6be8723..3a905190f8eb8e6a163de5debc80733b5be30dea 100644
+--- a/third_party/blink/renderer/core/input/keyboard_event_manager.cc
++++ b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
+@@ -18,6 +18,7 @@
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/events/simulated_click_options.h"
+ #include "third_party/blink/renderer/core/dom/focus_params.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+ #include "third_party/blink/renderer/core/editing/editor.h"
+ #include "third_party/blink/renderer/core/events/keyboard_event.h"
+@@ -257,6 +258,18 @@ WebInputEventResult KeyboardEventManager::KeyEvent(
+   if (initial_key_event.windows_key_code == VK_CAPITAL)
+     CapsLockStateMayHaveChanged();
+ 
++  // WPI: Esc hides a displayed tooltip. The page still gets the key.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag
++  if (initial_key_event.dom_key == ui::DomKey::ESCAPE &&
++      (initial_key_event.GetType() == WebInputEvent::Type::kKeyDown ||
++       initial_key_event.GetType() == WebInputEvent::Type::kRawKeyDown) &&
++      frame_->GetDocument()) {
++    if (TooltipController* controller =
++            TooltipController::FromIfExists(*frame_->GetDocument())) {
++      controller->Dismiss();
++    }
++  }
++
+   if (scroll_manager_->MiddleClickAutoscrollInProgress()) {
+     DCHECK(RuntimeEnabledFeatures::MiddleClickAutoscrollEnabled());
+     // If a key is pressed while the middleClickAutoscroll is in progress then
 diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
-index 8bba3d7689e44..ead19ba201ec3 100644
+index 8bba3d7689e441fa564ebdd59f75d53f6842d77b..ead19ba201ec3391d678fc3b22242f61dd4d4f3b 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
 +++ b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
 @@ -338,6 +338,8 @@ protocol::DOM::PseudoType InspectorDOMAgent::ProtocolPseudoElementType(
@@ -902,7 +2574,7 @@ index 8bba3d7689e44..ead19ba201ec3 100644
    // string sent by the client.
    return kPseudoIdInvalid;
 diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
-index 855468c53fd67..152391a528ebc 100644
+index 855468c53fd67ca2c497e6a300a8358fe3482fc4..dc533c3b1e1148a1d636d94e99c241ba43a72879 100644
 --- a/third_party/blink/renderer/core/layout/layout_theme.cc
 +++ b/third_party/blink/renderer/core/layout/layout_theme.cc
 @@ -687,10 +687,21 @@ Color LayoutTheme::DefaultSystemColor(CSSValueID css_value_id,
@@ -927,38 +2599,206 @@ index 855468c53fd67..152391a528ebc 100644
      case CSSValueID::kCanvas:
      // The following system colors were deprecated to default to Canvas.
      case CSSValueID::kActivecaption:
-@@ -809,8 +820,15 @@ Color LayoutTheme::SystemColorFromColorProvider(
+@@ -809,8 +820,17 @@ Color LayoutTheme::SystemColorFromColorProvider(
      case CSSValueID::kThreedface:
        system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnFace);
        break;
 +    // WPI: tooltip system colors use the button colors.
++    case CSSValueID::kTooltiptext:
++      system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnText);
++      break;
 +    case CSSValueID::kTooltipbackground:
 +      system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnFace);
 +      break;
      case CSSValueID::kButtonborder:
      case CSSValueID::kButtontext:
-+    case CSSValueID::kTooltiptext:
 +      system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnText);
 +      break;
      // Deprecated colors, see DefaultSystemColor().
      case CSSValueID::kActiveborder:
      case CSSValueID::kInactiveborder:
+diff --git a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+index 8bbf839af0a50fb77eb40b669df329a855906986..48b4637c591e1c15d6e775a5db2a2d47d4e050c4 100644
+--- a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
++++ b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+@@ -16,6 +16,7 @@
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/frame/web_feature.h"
+ #include "third_party/blink/renderer/core/layout/absolute_utils.h"
+ #include "third_party/blink/renderer/core/layout/anchor_evaluator_impl.h"
+@@ -2853,6 +2854,23 @@ OutOfFlowLayoutPart::TryCalculateOffset(
+     offset_info.offset.inline_offset += inset.inline_start;
+     offset_info.offset.block_offset += inset.block_start;
+ 
++    // WPI: a displayed tooltip goes near the pointer or the focused element.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds
++    if (candidate_style.StyleType() == kPseudoIdTooltip) {
++      if (const auto* tooltip =
++              DynamicTo<TooltipPseudoElement>(node_info.node.GetDOMNode())) {
++        const PhysicalSize box_size = ToPhysicalSize(
++            node_dimensions.size, candidate_writing_direction.GetWritingMode());
++        const LogicalOffset offset =
++            WritingModeConverter(node_info.default_writing_direction,
++                                 container_physical_content_size)
++                .ToLogical(tooltip->PlaceBox(container_physical_content_size,
++                                             box_size),
++                           box_size);
++        offset_info.offset = container_rect.offset + offset;
++      }
++    }
++
+     // Make it relative to the current containing block fragment.
+     offset_info.offset.block_offset -= previously_consumed_block_size;
+ 
+diff --git a/third_party/blink/renderer/core/page/chrome_client.cc b/third_party/blink/renderer/core/page/chrome_client.cc
+index ac268e2b6bc335e14bce78754c3fae296b88c376..e807a196b8b61367e4d85556e68b43aef87d762a 100644
+--- a/third_party/blink/renderer/core/page/chrome_client.cc
++++ b/third_party/blink/renderer/core/page/chrome_client.cc
+@@ -28,6 +28,7 @@
+ #include "third_party/blink/renderer/core/core_initializer.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/frame/frame_console.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+@@ -41,6 +42,7 @@
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "ui/display/screen_info.h"
+ #include "ui/gfx/geometry/rect.h"
+ 
+@@ -172,6 +174,16 @@ void ChromeClient::MouseDidMoveOverElement(LocalFrame& frame,
+ 
+   ShowMouseOverURL(result);
+ 
++  // WPI: the engine draws the tooltips that ::tooltip styles.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#appearance
++  if (RuntimeEnabledFeatures::TooltipPseudoEnabled() && frame.GetPage()) {
++    TooltipController::From(*frame.GetPage())
++        .PointerMovedOver(frame, result.GetScrollbar()
++                                     ? nullptr
++                                     : TooltipController::TitleElementFor(
++                                           result.InnerNode()));
++  }
++
+   if (result.GetScrollbar())
+     ClearToolTip(frame);
+   else
+@@ -218,11 +230,33 @@ void ChromeClient::UpdateTooltipUnderCursor(LocalFrame& frame,
+   last_tool_tip_text_ = tool_tip;
+   last_mouse_over_node_ = result.InnerNodeOrImageMapImage();
+   current_tool_tip_text_for_test_ = last_tool_tip_text_;
++  // WPI: not also a native tooltip where the engine draws one.
++  if (RuntimeEnabledFeatures::TooltipPseudoEnabled() &&
++      TooltipController::TitleElementFor(result.InnerNode())) {
++    tool_tip = String();
++  }
+   UpdateTooltipUnderCursor(frame, tool_tip, tool_tip_direction);
+ }
+ 
+ void ChromeClient::ElementFocusedFromKeypress(LocalFrame& frame,
+                                               const Element* element) {
++  // WPI: the engine draws the tooltips that ::tooltip styles.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#appearance
++  if (RuntimeEnabledFeatures::TooltipPseudoEnabled() && frame.GetPage()) {
++    Element* focused_element = const_cast<Element*>(element);
++    if (TooltipController::TitleElementFor(focused_element) ==
++        focused_element) {
++      TooltipController::From(*frame.GetPage())
++          .FocusedFromKeyboard(*focused_element);
++      // Hides the native tooltip of the element that had the focus.
++      if (element->GetLayoutObject()) {
++        UpdateTooltipFromKeyboard(frame, String(), TextDirection::kLtr,
++                                  element->BoundsInWidget());
++      }
++      return;
++    }
++  }
++
+   String tooltip_text = element->title();
+   if (tooltip_text.IsNull())
+     tooltip_text = element->DefaultToolTip();
 diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
-index e77f6ecf61a4e..3a9779d72abdd 100644
+index daee1fa0baa4a1d846a2534dd3fa13e09cfbf1cf..cfee2ed8598b65553c9613b8033bd9d46314ac0a 100644
 --- a/third_party/blink/renderer/core/style/computed_style_constants.h
 +++ b/third_party/blink/renderer/core/style/computed_style_constants.h
-@@ -123,6 +123,9 @@ enum PseudoId : uint8_t {
+@@ -123,6 +123,10 @@ enum PseudoId : uint8_t {
    kPseudoIdPickerSelect,
    kPseudoIdSelectListbox,
    kPseudoIdPermissionIcon,
-+  // WPI: ::tooltip has no PseudoElement and is only computed on
-+  // request (getComputedStyle). https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++  // WPI: ::tooltip has a PseudoElement only while a tooltip is displayed, and
++  // is otherwise only computed on request (getComputedStyle).
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/
 +  kPseudoIdTooltip,
  
    // Special values follow:
    kAfterLastInternalPseudoId,
+diff --git a/third_party/blink/renderer/core/svg/svg_title_element.cc b/third_party/blink/renderer/core/svg/svg_title_element.cc
+index 89df2219cc7c7cdb28283505528ca83da967d8f4..131a6962af9cf08a76349d907cdd5684883fd576 100644
+--- a/third_party/blink/renderer/core/svg/svg_title_element.cc
++++ b/third_party/blink/renderer/core/svg/svg_title_element.cc
+@@ -24,6 +24,7 @@
+ #include "third_party/blink/renderer/core/dom/child_list_mutation_scope.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/text.h"
++#include "third_party/blink/renderer/core/dom/tooltip_controller.h"
+ #include "third_party/blink/renderer/core/svg_names.h"
+ 
+ namespace blink {
+@@ -39,6 +40,10 @@ Node::InsertionNotificationRequest SVGTitleElement::InsertedInto(
+     return kInsertionDone;
+   if (HasChildren() && GetDocument().IsSVGDocument())
+     GetDocument().SetTitleElement(this);
++  // WPI: the title is the tooltip text of its parent.
++  if (parentElement() == &root_parent) {
++    TooltipController::TooltipTextChanged(*parentElement());
++  }
+   return kInsertionDone;
+ }
+ 
+@@ -46,6 +51,10 @@ void SVGTitleElement::RemovedFrom(ContainerNode& root_parent) {
+   SVGElement::RemovedFrom(root_parent);
+   if (root_parent.isConnected() && GetDocument().IsSVGDocument())
+     GetDocument().RemoveTitle(this);
++  if (auto* parent = DynamicTo<Element>(root_parent);
++      parent && parent->isConnected()) {
++    TooltipController::TooltipTextChanged(*parent);
++  }
+ }
+ 
+ void SVGTitleElement::ChildrenChanged(const ChildrenChange& change) {
+@@ -53,6 +62,9 @@ void SVGTitleElement::ChildrenChanged(const ChildrenChange& change) {
+   if (isConnected() && GetDocument().IsSVGDocument() &&
+       !ignore_title_updates_when_children_change_)
+     GetDocument().SetTitleElement(this);
++  if (isConnected() && parentElement()) {
++    TooltipController::TooltipTextChanged(*parentElement());
++  }
+ }
+ 
+ void SVGTitleElement::SetText(const String& value) {
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.cc b/third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.cc
+index 251cbf90ed5aa65b141a58d77fdda2021b35804e..377c6f1c22d891849e7608fca2b72d3a35a08857 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.cc
+@@ -1563,6 +1563,9 @@ bool AXObjectCacheImpl::IsRelevantPseudoElement(const Node& node) {
+ 
+   // The remaining possible pseudo-element types are not relevant.
+   switch (To<PseudoElement>(node).GetPseudoId()) {
++    // WPI: a displayed tooltip isn't in the accessibility tree.
++    case kPseudoIdTooltip:
++      return false;
+     case kPseudoIdBackdrop:
+     case kPseudoIdOverscrollAreaParent:
+     case kPseudoIdViewTransition:
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 90770fa9e1fa2..4689d9e3469b6 100644
+index 90770fa9e1fa20570df78fe9b613047ea9c34559..4689d9e3469b6d3b5df845a94ac2079815900e2f 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 @@ -1822,6 +1822,13 @@
@@ -991,7 +2831,7 @@ index 90770fa9e1fa2..4689d9e3469b6 100644
      // this feature, a long-press touch gesture can start either a drag or a
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md
 new file mode 100644
-index 0000000000000..4fa4850c318cf
+index 0000000000000000000000000000000000000000..4fa4850c318cfa6df14a3826004dfa4cd46864a4
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md
 @@ -0,0 +1,64 @@
@@ -1061,7 +2901,7 @@ index 0000000000000..4fa4850c318cf
 +| [tooltip-accessibility.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-pseudo/tests/tooltip-accessibility.html) | With testdriver.js: the title stays the accessible name of an element with no other name, an element's own name and a name from content don't take the tooltip, and roles don't change, whatever ::tooltip declares. |
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..ee58da78c22d5
+index 0000000000000000000000000000000000000000..ee58da78c22d50727cd1776bb42bad8132d04007
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md
 @@ -0,0 +1,272 @@
@@ -1339,7 +3179,7 @@ index 0000000000000..ee58da78c22d5
 +    showing the old text (it closes, or shows the new one), which is how WCAG 2.1 SC 1.4.13 reads it.
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/baseline-passes.json
 new file mode 100644
-index 0000000000000..e505039c38580
+index 0000000000000000000000000000000000000000..e505039c3858013c9d86ef77117f418836988355
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/baseline-passes.json
 @@ -0,0 +1,14 @@
@@ -1357,9 +3197,734 @@ index 0000000000000..e505039c38580
 +    "\"::tooltip(title)\" should be an invalid selector": "No-regression guard: ::tooltip takes no arguments, and its text is always the title (#content), so this must stay invalid with or without the feature (#pseudo)."
 +  }
 +}
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..4559712ba320d9464db35722195df8e7890daabc
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The originating element of a displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; color: purple">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..faf6b938cb0955f037bcee0fe67c41ebaeecb068
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-ancestor-title.html
+@@ -0,0 +1,23 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The originating element of a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources">
++<link rel="match" href="displayed-ancestor-title-ref.html">
++<meta name="assert" content="The tooltip belongs to the element that has the title, not to the one under the pointer.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++span { display: block; height: 100%; --c: red; }
++.target { --c: purple; }
++.target::tooltip { color: var(--c); }
++</style>
++<body>
++<div class="target" title="XX"><span></span></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..9931f92ec4fbe828bf08e9ae0769839fd002eaa4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: ::tooltip styles the displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..b232dc3655cb25b35dcf71e810b8dbbd60f4f31a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-box.html
+@@ -0,0 +1,18 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>::tooltip styles the displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box">
++<link rel="match" href="displayed-box-ref.html">
++<meta name="assert" content="The tooltip of the element under the pointer is drawn with the style of ::tooltip.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-element-removed.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-element-removed.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..9fc934bd57c86c57f64c32ab3a551f17f4dce2e4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-element-removed.html
+@@ -0,0 +1,26 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The originating element stops being rendered</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
++<link rel="match" href="displayed-none-ref.html">
++<meta name="assert" content="The tooltip is hidden with its element.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  const target = document.querySelector('.target');
++  target.style.display = 'none';
++  await settle();
++  target.removeAttribute('title');
++  target.style.display = '';
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-escape.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-escape.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0bc63fbd10c6be3517bc6eb85e49ec56d669190
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-escape.html
+@@ -0,0 +1,23 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The Esc key dismisses a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag">
++<link rel="match" href="displayed-none-ref.html">
++<meta name="assert" content="The tooltip is dismissed and stays away while the pointer rests.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  await new test_driver.Actions().keyDown('\uE00C').keyUp('\uE00C').send();
++  await settle(600);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..35d41e365162fff84804572d16af9d4c91102340
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The pointer can move onto a displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..23fef424788463c73ef8199f2776214849cae322
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-hoverable.html
+@@ -0,0 +1,23 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The pointer can move onto a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag">
++<link rel="match" href="displayed-hoverable-ref.html">
++<meta name="assert" content="The tooltip stays while the pointer is over it.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  await pointTo(120, 90);
++  await settle(800);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ec69a186a00e51bda0f83e630d2f23416db958c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip in a frame</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<iframe style="position: absolute; left: 50px; top: 50px; width: 200px; height: 120px; border: 0"
++  srcdoc='<!doctype html><link rel="stylesheet" href="support/displayed.css"><div class="target"></div><div class="box" style="left: 136px; top: 12px">XX</div>'></iframe>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd9125cfd34e6e051419130f729676bb48a26d34
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-iframe.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip in a frame</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
++<link rel="match" href="displayed-iframe-ref.html">
++<meta name="assert" content="The tooltip of an element in a frame stays in the viewport of the frame.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<iframe style="position: absolute; left: 50px; top: 50px; width: 200px; height: 120px; border: 0"
++  srcdoc='<!doctype html><link rel="stylesheet" href="support/displayed.css"><div class="target" title="XX"></div>'></iframe>
++<script>
++drawn(async () => {
++  await frames[0].document.fonts.ready;
++  await pointTo(200, 110);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..27e21258b11558339e7cfc086963543d9e859b60
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: Images of a displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++.box { background: url(support/tip.svg?variable), url(support/tip.svg?direct); background-repeat: no-repeat, no-repeat; background-position: 0 0, 100% 0; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f56e29d1fe73fa7796f0b70063d69dad84c0ec0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-image.html
+@@ -0,0 +1,26 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>Images of a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#images">
++<link rel="match" href="displayed-image-ref.html">
++<meta name="assert" content="A background image, also one from a custom property, is drawn in the tooltip.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target { --image: url(support/tip.svg?variable); }
++.target::tooltip { background: var(--image), url(support/tip.svg?direct); background-repeat: no-repeat, no-repeat; background-position: 0 0, 100% 0; }
++</style>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  // The image is fetched before the tooltip is displayed.
++  await settle(500);
++  await pointTo(110, 60);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..849cc5e289247d9136a8b64d401ad376d1afe501
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A tooltip shows on keyboard focus</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 98px; top: 84px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..d662e5a029b078e3052446c1ebea0933d4711607
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-keyboard-focus.html
+@@ -0,0 +1,21 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A tooltip shows on keyboard focus</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
++<link rel="match" href="displayed-keyboard-focus-ref.html">
++<meta name="assert" content="An element focused with the keyboard shows its tooltip below it, centered.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target { outline: none; }
++</style>
++<body>
++<div class="target" title="XX" tabindex="0"></div>
++<script>
++drawn(() => new test_driver.Actions().keyDown('\uE004').keyUp('\uE004').send());
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c95bbd8b19a31045f7703189429630ec007e2b1
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A line feed in a displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX<br>XXXX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..db2b129d968ac788d3defcc93149e3a52eb0fef7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-line-feed.html
+@@ -0,0 +1,18 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A line feed in a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#content">
++<link rel="match" href="displayed-line-feed-ref.html">
++<meta name="assert" content="A line feed in the title ends a line.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX&#10;XXXX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c0c54498e19d3ef0bd4e0541e3232314ad38466
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The maximum inline size of a displayed tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; width: 60px">XX<br>XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..24b3c4a0af71a9d37947b693df15bfc9fe8793e8
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-max-inline-size.html
+@@ -0,0 +1,21 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The maximum inline size of a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
++<link rel="match" href="displayed-max-inline-size-ref.html">
++<meta name="assert" content="max-inline-size makes the box narrower.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { max-inline-size: 60px; }
++</style>
++<body>
++<div class="target" title="XX XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-none-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-none-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..44ed1498ab159f82963438d7097fc6357bdb19a9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-none-ref.html
+@@ -0,0 +1,6 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: no tooltip</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..58987a114bfb1f692d9d51788d7898a8e372e2e6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html
+@@ -0,0 +1,52 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Script does not see a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#privacy">
++<meta name="assert" content="No event, animation, node, hit test, style or scrollable area tells the page that a tooltip is displayed. That one was is shown by a press that is not delivered.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { transition: opacity .4s; @starting-style { opacity: .1; } }
++</style>
++<body>
++<div class="target" title="XX"></div>
++<script>
++const loaded = new Promise((resolve) => addEventListener('load', resolve, {once: true}));
++promise_test(async (t) => {
++  // The parser still adds nodes before this.
++  await loaded;
++  const seen = [];
++  for (const type of ['transitionrun', 'transitionstart', 'transitionend', 'animationstart', 'scroll', 'resize',
++                      'toggle', 'beforetoggle', 'slotchange', 'focusin']) {
++    addEventListener(type, (event) => seen.push(event.type), {capture: true, signal: t.get_signal()});
++  }
++  const observer = new MutationObserver((records) => seen.push(...records.map((record) => record.type)));
++  observer.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
++  t.add_cleanup(() => observer.disconnect());
++  const target = document.querySelector('.target');
++  const state = () => JSON.stringify([
++    getComputedStyle(target, '::tooltip').width, getComputedStyle(target, '::tooltip').opacity,
++    getComputedStyle(target, '::tooltip').position, document.querySelectorAll('*').length,
++    document.elementsFromPoint(120, 95).map((element) => element.localName),
++    document.scrollingElement.scrollHeight, document.scrollingElement.scrollWidth,
++    document.getAnimations().length, document.documentElement.getAnimations({subtree: true}).length,
++    target.getAnimations({subtree: true}).length,
++  ]);
++  await document.fonts.ready;
++  const before = state();
++  await pointTo(110, 60);
++  await settle(100);
++  assert_equals(state(), before, 'while the tooltip fades in');
++  await settle(500);
++  assert_equals(state(), before, 'after it has');
++  assert_array_equals(seen, []);
++  addEventListener('mousedown', () => seen.push('mousedown'), {signal: t.get_signal()});
++  await press(120, 95);
++  assert_array_equals(seen, [], 'a tooltip was displayed, and got the press');
++}, 'nothing tells the page that a tooltip is displayed');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-pointer-leaves.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-pointer-leaves.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..6966fa2947741d075c92a52a1d344fa983114a9f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-pointer-leaves.html
+@@ -0,0 +1,23 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A tooltip is hidden after the pointer leaves</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag">
++<link rel="match" href="displayed-none-ref.html">
++<meta name="assert" content="The tooltip goes away when the pointer is no longer over the element or the tooltip.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  await pointTo(400, 300);
++  await settle(800);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-press.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-press.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..eefec8f158a4567901afb463f72c460e721a2d51
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-press.html
+@@ -0,0 +1,31 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>A press on a displayed tooltip</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#input">
++<meta name="assert" content="A press on the tooltip dismisses it, and the page gets no event for it. The next press is delivered.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<button style="position: absolute; left: 100px; top: 85px; width: 100px; height: 40px">under</button>
++<script>
++promise_test(async (t) => {
++  const seen = [];
++  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
++    addEventListener(type, (event) => seen.push(event.type), {capture: true, signal: t.get_signal()});
++  }
++  await document.fonts.ready;
++  await pointTo(110, 60);
++  await settle();
++  await press(120, 95);
++  assert_array_equals(seen, [], 'the press on the tooltip');
++  await press(120, 95);
++  assert_array_equals(seen, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'],
++                      'the press after it');
++}, 'a press on a displayed tooltip dismisses it and is not delivered');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..46a825ed9d474ebf74aa53590eb018c86db68264
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The tooltip of an SVG title element</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<svg width="300" height="200" style="display: block"><rect x="100" y="40" width="60" height="40" fill="silver"/></svg>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..eeb339e1aa5106baedcb4ddc292ceac1c48bb97e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-svg-title.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The tooltip of an SVG title element</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources">
++<link rel="match" href="displayed-svg-title-ref.html">
++<meta name="assert" content="The first title child of an SVG element is its tooltip.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.shape { interest-delay-start: 0s; }
++.shape::tooltip { font: 20px/1 Ahem; color: green; background: yellow; border: 2px solid blue; padding: 10px; box-shadow: none; }
++</style>
++<body>
++<svg width="300" height="200" style="display: block"><rect class="shape" x="100" y="40" width="60" height="40" fill="silver"><title>XX</title><title>XXXXX</title></rect></svg>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..647ac5f0ee477dac7be63810639baee72bbfe3e6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The title changes while its tooltip is displayed</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XXXX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..38ec3e9817166e0f24100381130959a8f2b028c3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-changes.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The title changes while its tooltip is displayed</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag">
++<link rel="match" href="displayed-title-changes-ref.html">
++<meta name="assert" content="A displayed tooltip shows the new title.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  document.querySelector('.target').title = 'XXXX';
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-removed.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-removed.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..041b9f9f4934fda06a4e262de3860775cd7fc84e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-title-removed.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The title is removed while its tooltip is displayed</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#wcag">
++<link rel="match" href="displayed-none-ref.html">
++<meta name="assert" content="The tooltip is hidden.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  document.querySelector('.target').removeAttribute('title');
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..12c4ed80da23819f6e53ea9f5ba7a376c553674e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip is above the top layer</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++#cover { position: fixed; left: 0; top: 0; width: 400px; height: 300px; background: orange; }
++</style>
++<body>
++<div id="cover"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..9cd26d410d86a5c8c4f6081d415ec6d33b2371d3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-top-layer.html
+@@ -0,0 +1,26 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip is above the top layer</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box">
++<link rel="match" href="displayed-top-layer-ref.html">
++<meta name="assert" content="A tooltip is painted above a popover that opens after it.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++#popover { inset: 0; margin: 0; padding: 0; border: 0; width: 400px; height: 300px; background: orange; pointer-events: none; }
++</style>
++<body>
++<div class="target" title="XX"></div>
++<div id="popover" popover="manual"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  document.getElementById('popover').showPopover();
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge-ref.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..96d6e26b37384018a2ae73d8459d873a725a7ae9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip stays in the window</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++.target { left: auto; top: auto; right: 0; bottom: 0; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="right: 0; bottom: 14px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..33e2b2c1addc41b348e292e73b969e4cf4299dcd
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-window-edge.html
+@@ -0,0 +1,21 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip stays in the window</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
++<link rel="match" href="displayed-window-edge-ref.html">
++<meta name="assert" content="A tooltip that would go past the right and bottom edges is moved back inside.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target { left: auto; top: auto; right: 0; bottom: 0; }
++</style>
++<body>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(innerWidth - 10, innerHeight - 10));
++</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
 new file mode 100644
-index 0000000000000..dfa4b2579dc2a
+index 0000000000000000000000000000000000000000..dfa4b2579dc2ad490923823c27312f9527cb8a38
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
 @@ -0,0 +1,191 @@
@@ -1554,9 +4119,66 @@ index 0000000000000..dfa4b2579dc2a
 +    assert_false(fetched(untitled), 'an element without a title has no tooltip text, so nothing is fetched');
 +  }, 'only an element with tooltip text fetches its tooltip\'s image');
 +</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.css b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4ecc37c939f774c89cf4d2901b08e40065a207d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.css
+@@ -0,0 +1,12 @@
++@import "/fonts/ahem.css";
++/* A target at 100,40, and tooltips that are easy to draw a reference for. */
++body { margin: 0; }
++.target {
++  position: absolute; left: 100px; top: 40px; width: 60px; height: 40px;
++  background: silver; interest-delay-start: 0s;
++}
++.target::tooltip, .box {
++  font: 20px/1 Ahem; color: green; background: yellow; border: 2px solid blue;
++  padding: 10px; box-shadow: none;
++}
++.box { position: fixed; white-space: pre-line; }
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.js b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9366b12e88d391d8fa86ecc5da9366174661e786
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/displayed.js
+@@ -0,0 +1,33 @@
++// Helpers for the tests of a displayed tooltip. Script can't see one, so the
++// tests compare pictures, or press on the tooltip: that press isn't delivered.
++// The place of the box is this engine's: 20px below the pointer.
++
++const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++
++// Long enough for the tooltip to be shown or hidden, and drawn.
++async function settle(ms = 200) {
++  await wait(ms);
++  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++}
++
++async function pointTo(x, y) {
++  await new test_driver.Actions().pointerMove(x, y).send();
++}
++
++async function press(x, y) {
++  await new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().send();
++}
++
++// Runs the steps, then lets the picture be taken. An error leaves a page that
++// matches no reference.
++async function drawn(steps) {
++  try {
++    await new Promise((resolve) => addEventListener('load', resolve, {once: true}));
++    await document.fonts.ready;
++    await steps();
++    await settle();
++  } catch (error) {
++    document.body.textContent = `Error: ${error}`;
++  }
++  takeScreenshot();
++}
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/helpers.js b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/helpers.js
 new file mode 100644
-index 0000000000000..b040e740036de
+index 0000000000000000000000000000000000000000..b040e740036de1e2eb6d550c391b3d88bdc05e54
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/helpers.js
 @@ -0,0 +1,134 @@
@@ -1696,14 +4318,14 @@ index 0000000000000..b040e740036de
 +}
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/tip.svg b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/tip.svg
 new file mode 100644
-index 0000000000000..593ef3a951fe3
+index 0000000000000000000000000000000000000000..593ef3a951fe35f7104bade739fcdbb64a915cbd
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/tip.svg
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="rgb(0,120,200)"/></svg>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-accessibility.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-accessibility.html
 new file mode 100644
-index 0000000000000..0c4cd598df5b2
+index 0000000000000000000000000000000000000000..0c4cd598df5b2bcf98dfe85bf1ae7f8046b93cc9
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-accessibility.html
 @@ -0,0 +1,41 @@
@@ -1750,7 +4372,7 @@ index 0000000000000..0c4cd598df5b2
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-cascade.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-cascade.html
 new file mode 100644
-index 0000000000000..cb727f7005ffe
+index 0000000000000000000000000000000000000000..cb727f7005ffe5f31fd14d318a43e451cf026781
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-cascade.html
 @@ -0,0 +1,148 @@
@@ -1904,7 +4526,7 @@ index 0000000000000..cb727f7005ffe
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
 new file mode 100644
-index 0000000000000..1dfe80394ec16
+index 0000000000000000000000000000000000000000..1dfe80394ec16ed04f4685248e5188304be79063
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
 @@ -0,0 +1,226 @@
@@ -2136,7 +4758,7 @@ index 0000000000000..1dfe80394ec16
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-images.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-images.html
 new file mode 100644
-index 0000000000000..2a0b327d76c32
+index 0000000000000000000000000000000000000000..2a0b327d76c32036c2590d81de9148be12d54232
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-images.html
 @@ -0,0 +1,65 @@
@@ -2207,7 +4829,7 @@ index 0000000000000..2a0b327d76c32
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
 new file mode 100644
-index 0000000000000..4089173bb8d5b
+index 0000000000000000000000000000000000000000..4089173bb8d5be032bc3c58a6a79c8a25c9444b3
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
 @@ -0,0 +1,347 @@
@@ -2560,7 +5182,7 @@ index 0000000000000..4089173bb8d5b
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-no-box.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-no-box.html
 new file mode 100644
-index 0000000000000..ccaeae92cb964
+index 0000000000000000000000000000000000000000..ccaeae92cb964329a74e86155a7269a3e47a1a30
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-no-box.html
 @@ -0,0 +1,57 @@
@@ -2623,7 +5245,7 @@ index 0000000000000..ccaeae92cb964
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html
 new file mode 100644
-index 0000000000000..486ba51d3775c
+index 0000000000000000000000000000000000000000..486ba51d3775c7f1cc9879e06f33d1ed83b536b3
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html
 @@ -0,0 +1,75 @@
@@ -2704,7 +5326,7 @@ index 0000000000000..486ba51d3775c
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-properties.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-properties.html
 new file mode 100644
-index 0000000000000..683f9118ed531
+index 0000000000000000000000000000000000000000..683f9118ed531ebb0339fd69422282f69f0d837a
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-properties.html
 @@ -0,0 +1,241 @@
@@ -2951,7 +5573,7 @@ index 0000000000000..683f9118ed531
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-system-colors.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-system-colors.html
 new file mode 100644
-index 0000000000000..47a4bf332bac0
+index 0000000000000000000000000000000000000000..47a4bf332bac0aa5d42b2460f9fee7b68e339e3f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-system-colors.html
 @@ -0,0 +1,56 @@
@@ -3012,7 +5634,7 @@ index 0000000000000..47a4bf332bac0
 +  }, 'color-scheme on ::tooltip, where the extended set applies, chooses its system colors');
 +</script>
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 07b8fa5c7d750..f27810ffabe8a 100644
+index 07b8fa5c7d750ecd3fa455a676c22798293f988d..f27810ffabe8a40c6e19ad8686f3e8245a0cc635 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
 @@ -9341,6 +9341,7 @@ from previous Chrome versions.
@@ -3032,5 +5654,5 @@ index 07b8fa5c7d750..f27810ffabe8a 100644
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
 -- 
-2.54.0.windows.1
+2.43.0
 

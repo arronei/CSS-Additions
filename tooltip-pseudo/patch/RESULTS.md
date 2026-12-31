@@ -4,15 +4,19 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 9 tests ran as expected.
+**Passed**: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 27 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/tooltip-pseudo`.
 
-Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-31 00:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-8 tests: 8 passed.
+36 tests: 35 passed, 1 skipped.
 
-<details markdown="1"><summary>8 passed</summary>
+### Didn't pass or didn't run
+
+- `wpt_internal/tooltip-pseudo/tooltip-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+
+<details markdown="1"><summary>35 passed</summary>
 
 - `tooltip-pseudo/tests/tooltip-accessibility.html` (2/2 subtests)
 - `tooltip-pseudo/tests/tooltip-cascade.html` (10/10 subtests)
@@ -22,235 +26,52 @@ Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 - `tooltip-pseudo/tests/tooltip-parsing.html` (29/29 subtests)
 - `tooltip-pseudo/tests/tooltip-properties.html` (85/85 subtests)
 - `tooltip-pseudo/tests/tooltip-system-colors.html` (3/3 subtests)
+- `wpt_internal/tooltip-pseudo/displayed-ancestor-title.html`
+- `wpt_internal/tooltip-pseudo/displayed-box.html`
+- `wpt_internal/tooltip-pseudo/displayed-element-removed.html`
+- `wpt_internal/tooltip-pseudo/displayed-escape.html`
+- `wpt_internal/tooltip-pseudo/displayed-hoverable.html`
+- `wpt_internal/tooltip-pseudo/displayed-iframe.html`
+- `wpt_internal/tooltip-pseudo/displayed-image.html`
+- `wpt_internal/tooltip-pseudo/displayed-keyboard-focus.html`
+- `wpt_internal/tooltip-pseudo/displayed-line-feed.html`
+- `wpt_internal/tooltip-pseudo/displayed-max-inline-size.html`
+- `wpt_internal/tooltip-pseudo/displayed-not-exposed.html`
+- `wpt_internal/tooltip-pseudo/displayed-pointer-leaves.html`
+- `wpt_internal/tooltip-pseudo/displayed-press.html`
+- `wpt_internal/tooltip-pseudo/displayed-svg-title.html`
+- `wpt_internal/tooltip-pseudo/displayed-title-changes.html`
+- `wpt_internal/tooltip-pseudo/displayed-title-removed.html`
+- `wpt_internal/tooltip-pseudo/displayed-top-layer.html`
+- `wpt_internal/tooltip-pseudo/displayed-window-edge.html`
+- `wpt_internal/tooltip-pseudo/edge-cases.html`
+- `wpt_internal/tooltip-pseudo/tooltip-accessibility.html`
+- `wpt_internal/tooltip-pseudo/tooltip-cascade.html`
+- `wpt_internal/tooltip-pseudo/tooltip-computed-style.html`
+- `wpt_internal/tooltip-pseudo/tooltip-images.html`
+- `wpt_internal/tooltip-pseudo/tooltip-no-box.html`
+- `wpt_internal/tooltip-pseudo/tooltip-parsing.html`
+- `wpt_internal/tooltip-pseudo/tooltip-properties.html`
+- `wpt_internal/tooltip-pseudo/tooltip-system-colors.html`
 
 </details>
 
 ## Memory safety
 
-**Passed**: No memory errors and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 161 of 163 tests ran as expected; 2 didn't: 2 are caused by other patches in the build.
+**Passed**: No crashes, no memory errors, and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on: the patch's own 27 web tests passed, with leak detection. The proposal's tests and Chromium's related tests haven't run under AddressSanitizer with this version yet.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
-Ran 2026-12-26 14:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
-
-2 tests: 2 known failures.
-
-### Didn't pass or didn't run
-
-- `fast/css/getComputedStyle/computed-style-listing.html`: **known failure** (FAIL). Another proposal in the same build causes it: it passes with only this feature on, and with every proposal feature off.
-- `fast/css/getComputedStyle/computed-style-without-renderer-listing.html`: **known failure** (FAIL). Another proposal in the same build causes it: it passes with only this feature on, and with every proposal feature off.
+Ran 2026-12-31 01:10 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Regressions
 
-**Passed**: 152 tests ran as expected, 2 didn't: 2 of them also fail without the feature.
+**Pending**
 
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
-Ran 2026-12-26 04:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
-
-154 tests: 152 passed, 2 known failures.
-
-### Didn't pass or didn't run
-
-- `fast/css/getComputedStyle/computed-style-without-renderer-listing.html`: **known failure** (FAIL FAIL FAIL FAIL). Passes with only this feature on, and with every proposal feature off: another proposal in the combined build causes it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This test documents all computed styles on a display: none &lt;span&gt;.
-  On success, you will see a series of &quot;PASS&quot; messages, followed by &quot;TEST COMPLETE&quot;.
-  -webkit-border-horizontal-spacing: 0px
-  -webkit-border-image: none
-  -webkit-border-vertical-spacing: 0px
-  -webkit-box-align: stretch
-  -webkit-box-decoration-break: slice
-  -webkit-box-direction: normal
-  -webkit-box-flex: 0
-  -webkit-box-ordinal-group: 1
-  -webkit-box-orient: horizontal
-  -webkit-box-pack: start
-  -webkit-box-reflect: none
-  -webkit-font-smoothing: auto
-  -webkit-line-break: auto</pre>
-
-  </details>
-- `fast/css/getComputedStyle/computed-style-listing.html`: **known failure** (FAIL FAIL FAIL FAIL). Passes with only this feature on, and with every proposal feature off: another proposal in the combined build causes it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This test documents all computed styles on a &lt;div&gt; element.
-  On success, you will see a series of &quot;PASS&quot; messages, followed by &quot;TEST COMPLETE&quot;.
-  -webkit-border-horizontal-spacing: 0px
-  -webkit-border-image: none
-  -webkit-border-vertical-spacing: 0px
-  -webkit-box-align: stretch
-  -webkit-box-decoration-break: slice
-  -webkit-box-direction: normal
-  -webkit-box-flex: 0
-  -webkit-box-ordinal-group: 1
-  -webkit-box-orient: horizontal
-  -webkit-box-pack: start
-  -webkit-box-reflect: none
-  -webkit-font-smoothing: auto
-  -webkit-line-break: auto</pre>
-
-  </details>
-
-<details markdown="1"><summary>152 passed</summary>
-
-- `external/wpt/css/css-color/parsing/color-valid-contrast-color-function.html`
-- `external/wpt/css/css-color/parsing/color-invalid-hsl.html`
-- `external/wpt/css/css-color/parsing/color-computed-named-color.html`
-- `external/wpt/css/css-color/parsing/opacity-valid.html`
-- `external/wpt/css/css-color/parsing/relative-color-out-of-gamut.html`
-- `external/wpt/css/css-color/parsing/color-invalid-hwb.html`
-- `external/wpt/css/css-color/parsing/color-invalid-lab.html`
-- `external/wpt/css/css-color/parsing/color-computed-rgb.html`
-- `external/wpt/css/css-color/parsing/color-invalid-contrast-color-function.html`
-- `external/wpt/css/css-color/parsing/color-valid-hsl.html`
-- `external/wpt/css/css-color/parsing/color-mix-out-of-gamut.html`
-- `external/wpt/css/css-color/parsing/color-valid-rgb.html`
-- `external/wpt/css/css-color/parsing/color-invalid-color-function.html`
-- `external/wpt/css/css-color/parsing/color-invalid-color-mix-function.html`
-- `external/wpt/css/css-color/parsing/color-invalid-named-color.html`
-- `external/wpt/css/css-color/parsing/opacity-auto-computed.tentative.html`
-- `external/wpt/css/css-color/parsing/color-computed-none.html`
-- `external/wpt/css/css-color/parsing/color-invalid-hex-color.html`
-- `external/wpt/css/css-color/parsing/color-valid-color-function.html`
-- `external/wpt/css/css-color/parsing/color-valid-system-color.html`
-- `external/wpt/css/css-color/parsing/color-computed-color-mix-function.html`
-- `external/wpt/css/css-color/parsing/alpha-color-parsing-invalid.html`
-- `external/wpt/css/css-color/parsing/opacity-computed.html`
-- `external/wpt/css/css-color/parsing/alpha-color-parsing-valid.html`
-- `external/wpt/css/css-color/parsing/color-computed-lab.html`
-- `external/wpt/css/css-color/parsing/color-computed-powerless.html`
-- `external/wpt/css/css-color/parsing/color-invalid-relative-color.html`
-- `external/wpt/css/css-color/parsing/color-computed-hwb.html`
-- `external/wpt/css/css-color/parsing/alpha-color-computed.html`
-- `external/wpt/css/css-color/parsing/color-computed-hsl.html`
-- `external/wpt/css/css-color/parsing/opacity-auto-valid.tentative.html`
-- `external/wpt/css/css-color/parsing/color-valid-relative-color-opaque-alpha.html`
-- `external/wpt/css/css-color/parsing/color-valid-lab.html`
-- `external/wpt/css/css-color/parsing/color-invalid-color-layers-function.html`
-- `external/wpt/css/css-color/parsing/color-invalid.html`
-- `external/wpt/css/css-color/parsing/opacity-invalid.html`
-- `external/wpt/css/css-color/parsing/color-computed-hex-color.html`
-- `external/wpt/css/css-color/parsing/color-computed-relative-color.html`
-- `external/wpt/css/css-color/parsing/color-valid-color-layers-function.html`
-- `external/wpt/css/css-color/parsing/contrast-color-function-calc-container.html`
-- `external/wpt/css/css-color/parsing/color-valid-hwb.html`
-- `external/wpt/css/css-color/parsing/color-invalid-rgb.html`
-- `external/wpt/css/css-color/parsing/color-computed-contrast-color-function.html`
-- `external/wpt/css/css-color/parsing/color-valid-color-mix-function.html`
-- `external/wpt/css/css-color/parsing/color-computed.html`
-- `external/wpt/css/css-color/parsing/color-valid.html`
-- `external/wpt/css/css-color/parsing/color-valid-relative-color.html`
-- `external/wpt/css/css-color/parsing/color-computed-color-function.html`
-- `external/wpt/css/selectors/parsing/parse-anplusb.html`
-- `external/wpt/css/selectors/parsing/parse-sibling.html`
-- `external/wpt/css/selectors/parsing/parse-not.html`
-- `external/wpt/css/selectors/parsing/parse-state.html`
-- `external/wpt/css/selectors/parsing/parse-class-prefix.tentative.html`
-- `external/wpt/css/selectors/parsing/parse-child.html`
-- `external/wpt/css/selectors/parsing/parse-has-class-prefix.tentative.html`
-- `external/wpt/css/selectors/parsing/parse-heading.html`
-- `external/wpt/css/selectors/parsing/parse-is-where.html`
-- `external/wpt/css/selectors/parsing/parse-id.html`
-- `external/wpt/css/selectors/parsing/parse-slotted.html`
-- `external/wpt/css/selectors/parsing/parse-has-slotted.tentative.html`
-- `external/wpt/css/selectors/parsing/parse-descendant.html`
-- `external/wpt/css/selectors/parsing/parse-where.html`
-- `external/wpt/css/selectors/parsing/parse-universal.html`
-- `external/wpt/css/selectors/parsing/parse-attribute.html`
-- `external/wpt/css/selectors/parsing/parse-has-forgiving-selector.html`
-- `external/wpt/css/selectors/parsing/parse-part.html`
-- `external/wpt/css/selectors/parsing/parse-has-disallow-nesting-has-inside-has.html`
-- `external/wpt/css/selectors/parsing/invalid-pseudos.html`
-- `external/wpt/css/selectors/parsing/parse-has.html`
-- `external/wpt/css/selectors/parsing/parse-class.html`
-- `external/wpt/css/selectors/parsing/parse-focus-visible.html`
-- `external/wpt/css/selectors/parsing/parse-is.html`
-- `external/wpt/css/css-pseudo/parsing/tree-abiding-pseudo-elements.html`
-- `external/wpt/css/css-pseudo/parsing/marker-supported-properties.html`
-- `external/wpt/css/css-pseudo/parsing/highlight-pseudos-search-text.tentative.html`
-- `external/wpt/css/css-pseudo/parsing/highlight-pseudos.html`
-- `external/wpt/css/css-pseudo/parsing/marker-supported-properties-in-animation.html`
-- `fast/css/getComputedStyle/getComputedStyle-webkit-columns-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-resolved-values.html`
-- `fast/css/getComputedStyle/computed-style-font.html`
-- `fast/css/getComputedStyle/computed-style-negative-top.html`
-- `fast/css/getComputedStyle/getComputedStyle-background-position.html`
-- `fast/css/getComputedStyle/zoom-on-display-none.html`
-- `fast/css/getComputedStyle/getComputedStyle-with-before-element.html`
-- `fast/css/getComputedStyle/getComputedStyle-exceptions.html`
-- `fast/css/getComputedStyle/pending-stylesheet.html`
-- `fast/css/getComputedStyle/computed-style-recalc.html`
-- `fast/css/getComputedStyle/computed-style-redistribution.html`
-- `fast/css/getComputedStyle/getComputedStyle-zIndex-non-auto.html`
-- `fast/css/getComputedStyle/getComputedStyle-borderRadius.html`
-- `fast/css/getComputedStyle/getComputedStyle-transform.html`
-- `fast/css/getComputedStyle/computed-style-mask-box-image.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-radius-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-borderRadius-2.html`
-- `fast/css/getComputedStyle/computed-style-properties.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-spacing.html`
-- `fast/css/getComputedStyle/font-family-fallback-reset.html`
-- `fast/css/getComputedStyle/getComputedStyle-z-index-inherit.html`
-- `fast/css/getComputedStyle/getComputedStyle-first-letter-first-line-hover.html`
-- `fast/css/getComputedStyle/getComputedStyle-background-size.html`
-- `fast/css/getComputedStyle/computed-style-page-break-inside.html`
-- `fast/css/getComputedStyle/getComputedStyle-use-computedFontSize-lineHeight.html`
-- `fast/css/getComputedStyle/computed-style-empty-font-family.html`
-- `fast/css/getComputedStyle/getComputedStyle-absolute-child-with-percent-left-inside-relative-parent.html`
-- `fast/css/getComputedStyle/getComputedStyle-background-position-calc.html`
-- `fast/css/getComputedStyle/computed-style-display-none.html`
-- `fast/css/getComputedStyle/computed-style-font-family-monospace.html`
-- `fast/css/getComputedStyle/computed-style-clip.html`
-- `fast/css/getComputedStyle/getComputedStyle-all.html`
-- `fast/css/getComputedStyle/getComputedStyle-padding-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-backgroundColor-serialization.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-box.html`
-- `fast/css/getComputedStyle/computed-style-cross-fade.html`
-- `fast/css/getComputedStyle/getComputedStyle-with-pseudo-element-without-renderer.html`
-- `fast/css/getComputedStyle/getComputedStyle-zoom-and-background-size.html`
-- `fast/css/getComputedStyle/getComputedStyle-margin-auto.html`
-- `fast/css/getComputedStyle/getComputedStyle-overscrollBehavior-serialization.html`
-- `fast/css/getComputedStyle/getComputedStyle-text-decoration.html`
-- `fast/css/getComputedStyle/computed-style-select-overflow.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-image.html`
-- `fast/css/getComputedStyle/getComputedStyle-backgroundImage.html`
-- `fast/css/getComputedStyle/counter-reset-with-none.html`
-- `fast/css/getComputedStyle/getComputedStyle-outline-offset.html`
-- `fast/css/getComputedStyle/getComputedStyle-background-shorthand.html`
-- `fast/css/getComputedStyle/computed-style-transform-value.html`
-- `fast/css/getComputedStyle/getComputedStyle-margin-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-relayout.html`
-- `fast/css/getComputedStyle/computed-style-cursor.html`
-- `fast/css/getComputedStyle/getComputedStyle-margin-percentage.html`
-- `fast/css/getComputedStyle/counterIncrement-without-counter.html`
-- `fast/css/getComputedStyle/getComputedStyle-margin-length.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-column-rule.html`
-- `fast/css/getComputedStyle/computed-style-non-element-parameter.html`
-- `fast/css/getComputedStyle/getComputedStyle-length-unit.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-image-slice.html`
-- `fast/css/getComputedStyle/getComputedStyle-height.html`
-- `fast/css/getComputedStyle/getComputedStyle-with-pseudo-element.html`
-- `fast/css/getComputedStyle/computed-style-font-family.html`
-- `fast/css/getComputedStyle/computed-style-border-image.html`
-- `fast/css/getComputedStyle/invalid-url-double-recalc-serialization.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-style-shorthand.html`
-- `fast/css/getComputedStyle/computed-style-grid-layout.html`
-- `fast/css/getComputedStyle/computed-style-percentage-top-with-position.html`
-- `fast/css/getComputedStyle/getComputedStyle-text-overflow.html`
-- `fast/css/getComputedStyle/counter-reset-with-initial.html`
-- `fast/css/getComputedStyle/getComputedStyle-list-style-shorthand.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-width.html`
-- `fast/css/getComputedStyle/getComputedStyle-border-color-shorthand.html`
-- `fast/css/getComputedStyle/computed-style-with-zoom.html`
-- `fast/css/getComputedStyle/getComputedStyle-outline-shorthand.html`
-- `fast/css/getComputedStyle/computed-style-percentage-top-with-position-inline.html`
-
-</details>
+This check is still running, or hasn't run yet for this version of the patch.
 
 ## Performance
 
@@ -266,10 +87,13 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 The patch writer's review against Chromium's security guidelines.
 
-- Style-engine only.
-- Parsing goes through the existing selector and color parsers (no new string handling in C++).
-- No new IPC, no script during style or layout, no cross-origin data: getComputedStyle exposes only the cascaded style, not tooltip size or position.
-- The UA sheet is a static resource.
-- The new PseudoId and ValidPropertyFilter values stay within their bitfields (6-bit StyleType, 4-bit filter).
+- The page chooses the look of the box, not its place, its text or when it shows.
+- It is drawn in the page's own viewport, clipped to its frame, at most 800px wide, so it can't cover browser interface or an embedding page.
+- Its content is one text node in a user agent shadow tree; nothing in it runs, takes focus or gets events.
+- Script gets no event, animation, hit test, geometry or style change from it, and displaying it starts no fetch, so the page and its servers can't tell when it is displayed.
+- The tree changes only outside style recalc and layout: showing and hiding run from timers.
+- The controller belongs to the page and refers to elements weakly, apart from the displayed box, which leaves with its document.
+- No new IPC.
+- getComputedStyle() exposes only the cascaded style.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
