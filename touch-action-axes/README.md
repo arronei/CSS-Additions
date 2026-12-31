@@ -23,7 +23,7 @@ horizontal and vertical writing:
 | [demo/](demo/) | The [native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | [touch-action-axes.js](polyfill/touch-action-axes.js), the [polyfill demo](polyfill/demo.html), and its own [tests](polyfill/test.html). |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), which maps each requirement in the spec to its tests. |
-| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=touch-action-axes), and the [patch file](patch/touch-action-axes.patch). |
+| [patch/](patch/) | An experimental patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=touch-action-axes), and the [patch file](patch/touch-action-axes.patch). |
 
 ## Polyfill
 

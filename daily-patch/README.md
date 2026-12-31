@@ -1,6 +1,6 @@
 # Daily patches
 
-[Web Platform Incubator (WPI)](https://github.com/arronei/web-platform-incubator) writes Chromium patches for the proposals here, so you
+[Web Platform Incubator (WPI)](https://github.com/arronei/web-platform-incubator) writes patches for the proposals here, so you
 can build a browser that runs a proposal natively, without its polyfill, and run the proposal's tests against it. Each
 patch lives with its proposal, in the proposal's `patch/` folder. This page says how the patches are made and how to
 use them.
@@ -11,7 +11,7 @@ page.
 ## Patches are provided as is
 
 The patches are experiments. **They come with no guarantee that they build, work correctly, or are secure.** They are
-written and reviewed by AI, not by Chromium's reviewers. Use them in a separate test build, not in the browser you rely
+written and reviewed by AI, not by a browser's own reviewers. Use them in a separate test build, not in the browser you rely
 on or in a product.
 
 ## Get a patch
