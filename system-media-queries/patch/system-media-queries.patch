@@ -1,6 +1,6 @@
-From 2472679f2aa5383beef86409899d46f0b2e84e3f Mon Sep 17 00:00:00 2001
+From e6ae130512d90e1dae9f49151fa7eb3ca99c713f Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <4141737+arronei@users.noreply.github.com>
-Date: Thu, 31 Dec 2026 13:14:57 +0000
+Date: Thu, 31 Dec 2026 13:18:58 +0000
 Subject: [PATCH] System media queries
 
 Adds the system media features: prefers-reduced-power, network, connection,
@@ -45,7 +45,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../core/css/resolver/style_resolver.cc       |  277 ++-
  .../core/css/resolver/style_resolver.h        |   28 +
  .../core/css/resolver/style_resolver_state.h  |    8 +
- .../blink/renderer/core/css/rule_set.cc       |  104 +-
+ .../blink/renderer/core/css/rule_set.cc       |  102 +-
  .../blink/renderer/core/css/rule_set.h        |   49 +
  .../blink/renderer/core/css/style_engine.cc   |   35 +
  .../blink/renderer/core/css/style_engine.h    |   14 +
@@ -259,7 +259,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 247 files changed, 17298 insertions(+), 45 deletions(-)
+ 247 files changed, 17296 insertions(+), 45 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/protected_media_condition.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
@@ -1823,7 +1823,7 @@ index c256821ad6b698a6e6371c25c137de9ec0db02ba..a88578f137465a744890525e065cdf4b
  
    bool HadNoMatchedProperties() const { return had_no_matched_properties_; }
 diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
-index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb25293dd1a514 100644
+index e38820b414b239f42e0b08729c553df8a06d0b47..323588816f719e09578b272a732a47431b553572 100644
 --- a/third_party/blink/renderer/core/css/rule_set.cc
 +++ b/third_party/blink/renderer/core/css/rule_set.cc
 @@ -886,6 +886,8 @@ void RuleSet::AddRule(StyleRule* rule,
@@ -1835,7 +1835,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
  }
  
  void RuleSet::AddRuleToLayerIntervals(const CascadeLayer* cascade_layer,
-@@ -1085,6 +1087,24 @@ const CSSPrivateBindings* RuleSet::GetCSSPrivateBindings(
+@@ -1085,6 +1087,22 @@ const CSSPrivateBindings* RuleSet::GetCSSPrivateBindings(
    return it == private_bindings_.end() ? nullptr : it->value.Get();
  }
  
@@ -1848,10 +1848,8 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
 +// https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#observable-painted
 +bool CanApplyToPaintedStyleOnly(const StyleRuleBase& rule) {
 +  return IsA<StyleRule>(rule) || IsA<StyleRuleNestedDeclarations>(rule) ||
-+         IsA<StyleRuleNavigation>(rule) || IsA<StyleRuleMedia>(rule) ||
-+         IsA<StyleRuleSupports>(rule) || IsA<StyleRuleContainer>(rule) ||
-+         IsA<StyleRuleLayerBlock>(rule) || IsA<StyleRuleScope>(rule) ||
-+         IsA<StyleRuleApplyMixin>(rule) ||
++         IsA<StyleRuleCondition>(rule) || IsA<StyleRuleLayerBlock>(rule) ||
++         IsA<StyleRuleScope>(rule) || IsA<StyleRuleApplyMixin>(rule) ||
 +         IsA<StyleRuleContentsStatement>(rule);
 +}
 +
@@ -1860,7 +1858,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
  const RuleSet::ApplyingMixin* RuleSet::MixinBeingApplied(
      const ApplyMixinsStack& stack) {
    for (wtf_size_t i = stack.size(); i > 0; --i) {
-@@ -1105,6 +1125,9 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
+@@ -1105,6 +1123,9 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
                              const StyleScope* style_scope,
                              ApplyMixinsStack& apply_mixins_stack) {
    for (StyleRuleBase* rule : rules) {
@@ -1870,7 +1868,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
      if (auto* style_rule = DynamicTo<StyleRule>(rule)) {
        if (style_rule->IsPrivateRule()) {
          if (parent_rule) {
-@@ -1148,11 +1171,15 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
+@@ -1148,11 +1169,15 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
                        style_scope, apply_mixins_stack);
        }
      } else if (auto* media_rule = DynamicTo<StyleRuleMedia>(rule)) {
@@ -1886,7 +1884,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
      } else if (auto* font_face_rule = DynamicTo<StyleRuleFontFace>(rule)) {
        AddFontFaceRule(font_face_rule, cascade_layer);
      } else if (auto* font_palette_values_rule =
-@@ -1196,10 +1223,12 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
+@@ -1196,10 +1221,12 @@ void RuleSet::AddChildRules(StyleRule* parent_rule,
                      style_scope, apply_mixins_stack);
      } else if (auto* layer_block_rule = DynamicTo<StyleRuleLayerBlock>(rule)) {
        CascadeLayer* sub_layer =
@@ -1903,7 +1901,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
      } else if (auto* layer_statement_rule =
                     DynamicTo<StyleRuleLayerStatement>(rule)) {
        for (const auto& layer_name : layer_statement_rule->GetNames()) {
-@@ -1413,9 +1442,38 @@ bool RuleSet::MatchMediaForAddRules(const MediaQueryEvaluator& evaluator,
+@@ -1413,9 +1440,38 @@ bool RuleSet::MatchMediaForAddRules(const MediaQueryEvaluator& evaluator,
        evaluator.Eval(*media_queries, &features_.MutableMediaQueryResultFlags());
    media_query_set_results_.push_back(
        MediaQuerySetResult(*media_queries, match_media));
@@ -1942,7 +1940,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
  void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
                                  const MediaQueryEvaluator& medium,
                                  const MixinMap& mixins,
-@@ -1424,9 +1482,11 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
+@@ -1424,9 +1480,11 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
    TRACE_EVENT0("blink", "RuleSet::addRulesFromSheet");
    DCHECK(sheet);
  
@@ -1957,7 +1955,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
      }
    }
  
-@@ -1441,7 +1501,18 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
+@@ -1441,7 +1499,18 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
      if (!import_rule->IsSupported()) {
        continue;
      }
@@ -1976,7 +1974,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
        continue;
      }
      CascadeLayer* import_layer = cascade_layer;
-@@ -1453,6 +1524,7 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
+@@ -1453,6 +1522,7 @@ void RuleSet::AddRulesFromSheet(const StyleSheetContents* sheet,
        AddRulesFromSheet(import_rule->GetStyleSheet(), medium, mixins,
                          import_layer, import_rule->GetScope());
      }
@@ -1984,7 +1982,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
    }
  
    InvalidationSetToSelectorMap::StyleSheetContentsScope contents_scope(sheet);
-@@ -1935,6 +2007,8 @@ void RuleSet::CompactRules() {
+@@ -1935,6 +2005,8 @@ void RuleSet::CompactRules() {
    layer_intervals_.shrink_to_fit();
    container_query_intervals_.shrink_to_fit();
    scope_intervals_.shrink_to_fit();
@@ -1993,7 +1991,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
    view_transition_rules_.shrink_to_fit();
    media_query_set_results_.shrink_to_fit();
    bloom_hash_backing_.shrink_to_fit();
-@@ -2010,7 +2084,17 @@ void RuleSet::AssertRuleListsSorted() const {
+@@ -2010,7 +2082,17 @@ void RuleSet::AssertRuleListsSorted() const {
  
  bool RuleSet::DidMediaQueryResultsChange(
      const MediaQueryEvaluator& evaluator) const {
@@ -2012,7 +2010,7 @@ index e38820b414b239f42e0b08729c553df8a06d0b47..79f4ad664946d1a0d68bcedb79fb2529
  }
  
  bool RuleSet::DidRoutesChange(const Document* document) const {
-@@ -2081,6 +2165,10 @@ void RuleSet::Trace(Visitor* visitor) const {
+@@ -2081,6 +2163,10 @@ void RuleSet::Trace(Visitor* visitor) const {
    visitor->Trace(layer_intervals_);
    visitor->Trace(container_query_intervals_);
    visitor->Trace(scope_intervals_);
@@ -6335,7 +6333,7 @@ index 90770fa9e1fa20570df78fe9b613047ea9c34559..8517ff19d259107a606cbbe2077e84b3
        name: "SystemWakeLock",
        status: "experimental",
 diff --git a/third_party/blink/web_tests/TestExpectations b/third_party/blink/web_tests/TestExpectations
-index ac2ebd68040b0b4d33f7f08b5a516cdbc0c79c5d..30fd63ba72b426b361fcdc6836219b56c7b46100 100644
+index fcd74b84b72ff86ffdbb6a2ac7d5d1b4fa5ea46c..f669fd78a4b7da473d19c7139335021264841b7f 100644
 --- a/third_party/blink/web_tests/TestExpectations
 +++ b/third_party/blink/web_tests/TestExpectations
 @@ -1086,6 +1086,9 @@ crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-004.html [ Failure ]
