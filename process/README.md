@@ -48,7 +48,8 @@ python3 path/to/web-platform-incubator/tools/archive-proposal.py <proposal> --re
 ```
 
 - Leave out `--replaced-by` when nothing replaces it.
-- It moves the proposal from the home page, the README and the tests page to the [archive page](../archive/), marks its
+- It moves the proposal's card to the closed Archived section at the end of the home page, takes it out of the README and
+  the tests page, and adds it to the [archive page](../archive/). It marks its
   spec, README and patch pages as archived, and commits. Check the commit, then push it, or add `--push`.
 - The folder stays where it is, so links to it keep working. The commit that held its last version is recorded.
 - The daily run then leaves the patch alone, and the [health page](https://arronei.github.io/web-platform-incubator/) shows

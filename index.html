@@ -95,6 +95,15 @@ Colors and sizes are at the top of the style element below.
   main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card)), 1fr)); column-gap: clamp(20px, 2cqi, 32px); }
   main > * { grid-column: 1 / -1; } main > section:not(:has(article + article)) { grid-column: auto; }
   article { display: flex; flex-direction: column; min-width: 0; }
+  /* The archived proposals, closed at first. */
+  main > #archived { grid-column: 1 / -1; }
+  #archived summary { width: fit-content; list-style: none; cursor: pointer; color: var(--soft); font-size: 16px; line-height: 1.45; }
+  #archived summary::-webkit-details-marker { display: none; }
+  #archived h2 { display: inline; margin: 0 10px 0 0; color: var(--text); }
+  #archived h2::before { content: ""; display: inline-block; width: 13px; height: 14px; margin-inline-end: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #archived [open] h2::before { transform: rotate(90deg); }
+  #archived .cards { margin-top: 16px; }
+  article .why { font-size: 14px; } .why strong { color: var(--text); }
   article img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; }
   h3 { margin: 14px 0 2px; font-size: 20px; line-height: 1.3; }
   h3 a { color: inherit; }
@@ -234,6 +243,30 @@ Colors and sizes are at the top of the style element below.
     </div>
   </section>
 {%- endfor %}
+{%- comment -%} tools/archive-proposal.py in Web Platform Incubator moves a proposal from proposals.yml to archived.json, and so its card to here. {%- endcomment -%}
+{%- if site.data.archived.size > 0 %}
+  <section id="archived">
+    <details>
+      <summary><h2>Archived (<span>{{ site.data.archived.size }}</span>)</h2> No longer built, tested or maintained.</summary>
+      <div class="cards">
+      {%- assign newest = site.data.archived | sort: "archived" | reverse %}
+      {%- for p in newest %}
+        {%- assign picture = "/home/pictures/" | append: p.folder | append: ".png" %}
+        {%- assign pictures = site.static_files | where: "path", picture %}
+        <article id="{{ p.folder }}">
+          {%- if pictures.size > 0 %}
+          <img src="home/pictures/{{ p.folder }}.png" width="760" height="420" loading="lazy" alt="{{ p.name | escape }} demo">
+          {%- endif %}
+          <h3><a href="{{ p.folder }}/">{{ p.name | escape }}</a><a class="hash" href="#{{ p.folder }}" aria-label="Link to {{ p.name | escape }} on this page"></a></h3>
+          <p>{{ p.text | markdownify | remove: "<p>" | remove: "</p>" | strip }}</p>
+          <p class="why"><strong>Archived {{ p.archived | date: "%B %-d, %Y" }}.</strong> {{ p.reason | markdownify | remove: "<p>" | remove: "</p>" | strip }}{% if p.replaced_by %} Replaced by <a href="{{ p.replaced_by.url | escape }}">{{ p.replaced_by.name | escape }}</a>.{% endif %}</p>
+          {% include links.html folder=p.folder name=p.name parts=p.parts %}
+        </article>
+      {%- endfor %}
+      </div>
+    </details>
+  </section>
+{%- endif %}
   <p id="none" role="status" hidden>No proposals match that search.</p>
 </main>
 
@@ -272,25 +305,40 @@ Colors and sizes are at the top of the style element below.
   // Search and the group buttons.
   const find = document.getElementById("find");
   const buttons = [...document.querySelectorAll("#groups button")];
-  const sections = [...document.querySelectorAll("main section")];
+  const sections = [...document.querySelectorAll("main section:not(#archived)")];
+  const archived = document.getElementById("archived"), shelf = archived?.querySelector("details");
+  let wasOpen;   // how the archived section was before a search opened it
   let group = "";
+  function matches(section, words) {
+    const name = section.querySelector("h2").textContent;
+    let count = 0;
+    for (const card of section.querySelectorAll("article")) {
+      const text = (name + " " + card.querySelector("h3").textContent + " " + card.querySelector("p").textContent).toLowerCase();
+      card.hidden = !text.includes(words);
+      if (!card.hidden) count++;
+    }
+    return count;
+  }
   function filter() {
     const words = find.value.trim().toLowerCase();
     let all = 0, shown = 0;
     for (const section of sections) {
-      const name = section.querySelector("h2").textContent;
-      let count = 0;
-      for (const card of section.querySelectorAll("article")) {
-        const text = (name + " " + card.querySelector("h3").textContent + " " + card.querySelector("p").textContent).toLowerCase();
-        card.hidden = !text.includes(words);
-        if (!card.hidden) count++;
-      }
+      const count = matches(section, words);
       section.hidden = !count || (group !== "" && group !== section.id);
       if (!section.hidden) shown += count;
       all += count;
       buttons.find((b) => b.value === section.id).lastElementChild.textContent = count;
     }
     buttons[0].lastElementChild.textContent = all;
+    // The archived ones aren't in a group. A search looks through them too, and shows what it finds.
+    if (archived) {
+      const count = matches(archived, words);
+      archived.hidden = !count || group !== "";
+      archived.querySelector("h2 span").textContent = count;
+      if (words) { wasOpen ??= shelf.open; shelf.open = true; }
+      else if (wasOpen !== undefined) { shelf.open = wasOpen; wasOpen = undefined; }
+      if (!archived.hidden) shown += count;
+    }
     for (const b of buttons) b.setAttribute("aria-pressed", b.value === group);
     document.getElementById("none").hidden = shown > 0;
   }
@@ -299,14 +347,19 @@ Colors and sizes are at the top of the style element below.
   document.getElementById("filters").hidden = false;
   filter();
 
-  // An address such as #pending-forms goes to that card, also when a search or a group hides it.
-  addEventListener("hashchange", () => {
+  // An address such as #pending-forms goes to that card, also when a search, a group or the closed archive hides it.
+  function reach() {
     const card = document.getElementById(location.hash.slice(1));
-    if (!card || !card.closest("main [hidden]")) return;
-    find.value = group = "";
-    filter();
+    if (!card?.closest("main [hidden], #archived details:not([open])")) return;
+    if (card.closest("main [hidden]")) {
+      find.value = group = "";
+      filter();
+    }
+    if (shelf?.contains(card)) shelf.open = true;
     card.scrollIntoView();
-  });
+  }
+  addEventListener("hashchange", reach);
+  reach();
 
   // The tabs on each card. The arrow keys, Home and End move between them, and Tab goes on to the links.
   function choose(tab) {
