@@ -9,8 +9,8 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | Patch | [`grid-decoration.patch`](grid-decoration.patch) · <a href="grid-decoration.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=grid-decoration), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-30: it applied, built, and passed 358 of 358 tests |
+| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Status | Verified 2026-12-31: it applied, built, and passed 358 of 358 tests |
 | Runtime flag | `GridDecoration` |
 
 ## Checks
@@ -23,8 +23,8 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 358/358 proposal tests; web_tests: All 41 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 5418 tests ran as expected (5343 passed, 75 didn't), 3 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 5377 tests ran as expected (5302 passed, 75 didn't), 3 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html. | [Details](RESULTS.md#regressions) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 5418 tests ran as expected, 3 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Not passed: 5373 tests ran as expected, 7 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html, external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html, external/wpt/css/css-break/oof-in-self-collapsing-block-001.html, external/wpt/css/css-break/fieldset-009.html. New failures: external/wpt/css/css-pseudo/text-selection.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -104,8 +104,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/grid-decoration 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git checkout -b incubator/grid-decoration 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
 gclient sync
 python3 path/to/apply-patches.py path/to/grid-decoration.patch
 ```
