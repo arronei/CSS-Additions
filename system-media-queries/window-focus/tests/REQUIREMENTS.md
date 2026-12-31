@@ -1,17 +1,29 @@
 # Window focus media query: requirements and tests
 
-Every testable requirement in the [Window Focus Media Query spec](https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/),
-with the subtests that check it: the explicit "must" statements, the requirements the spec states as plain
-declaratives, and the part of [Privacy Protections for Media Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped)
-that it uses. Rows marked "Derived" follow from Media Queries, CSSOM View, HTML, or Permissions Policy rather than from
-a sentence of this spec.
+Every testable requirement in the [Window Focus Media Query
+spec](https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/), with the subtests that check
+it: the explicit "must" statements, the requirements the spec states as plain declaratives, and the part of [Privacy
+Protections for Media
+Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped) that it
+uses.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js, run by
-`tools/run-tests.mjs`), **manual** (a person, with [window-focus-manual.html](window-focus-manual.html) or the
-[native demo](../demo/)).
+Rows marked "Derived" follow from Media Queries, CSSOM View, HTML, or Permissions Policy rather than from a sentence
+of this spec.
 
-Summary: 39 requirements. **28 covered**, **4 partly**, **5 manual**,
-**no gaps**, **1 untestable**, **1 n/a**.
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js, run by `tools/run-tests.mjs`)
+- **manual** (a person, with [window-focus-manual.html](window-focus-manual.html) or the [native demo](../demo/))
+
+Summary: 39 requirements.
+
+- **28 covered**
+- **4 partly**
+- **5 manual**
+- **no gaps**
+- **1 untestable**
+- **1 n/a**
 
 Before this work there was one file with 18 subtests, a manual page that checked nothing by itself, and no requirement
 list. Now there are 72 automated subtests in nine files, and a manual page that enables Pass only after its script has
@@ -19,11 +31,15 @@ seen the whole sequence.
 
 **What an automated run can't show.** A test can't take the focus away from its own window. Most test runners give
 every page the focus, so there a browser that is always `active` in documents that follow the window passes every
-automated subtest. The automated subtests make the value change in frames that aren't allowed `window-focus-state`,
-where it is `document.hasFocus()`, by moving the focus in and out of them. **Run the manual page too**: only it (and
-window-focus-windows.html, in a runner where a new window takes the focus) shows that the window's own value changes, when it
-changes, and that a document without script stays `active` meanwhile. window-focus-windows.html has two subtests that show more
-in a real window: run them in a runner that doesn't emulate the focus.
+automated subtest.
+
+The automated subtests make the value change in frames that aren't allowed `window-focus-state`, where it is
+`document.hasFocus()`, by moving the focus in and out of them.
+
+**Run the manual page too**: only it (and window-focus-windows.html, in a runner where a new window takes the focus)
+shows that the window's own value changes, when it changes, and that a document without script stays `active`
+meanwhile. window-focus-windows.html has two subtests that show more in a real window: run them in a runner that
+doesn't emulate the focus.
 
 Most subtests need a window that has system focus. In a window without it they end as PRECONDITION_FAILED, not as a
 failure. Every subtest first needs the feature to be known, so none passes in a browser without it, and
@@ -77,10 +93,12 @@ The names of files are in this folder; subtest names are quoted exactly, with "â
 
 None. All 18 existing subtests are as they were; the new cases are in new files.
 
-The manual page window-focus-manual.html is rewritten. It keeps its steps and its
-rule that each event finds the value already changed. It adds steps for minimizing the window and for two frames, and
-checks what a person can't see: the frames, the document without script, `change` events, style rules during the events, and
-that the value doesn't change before the first event. It no longer asks the person to read the log.
+The manual page window-focus-manual.html is rewritten. It keeps its steps and its rule that each event finds the value
+already changed.
+
+It adds steps for minimizing the window and for two frames, and checks what a person can't see: the frames, the
+document without script, `change` events, style rules during the events, and that the value doesn't change before the
+first event. It no longer asks the person to read the log.
 
 ## Polyfill expected failures
 
@@ -90,15 +108,18 @@ All 72 subtests fail with the polyfill, and are listed in
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| Every subtest not in the next row (58) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which every subtest uses, at least to prove that the feature is there. A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, read the policy of same-origin frames, and reach those frames, with or without script. |
+| Every subtest not in the next row (58) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which every subtest uses, at least to prove that the feature is there.<br><br>A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, read the policy of same-origin frames, and reach those frames, with or without script. |
 | window-focus-frames.html: the nine subtests whose reporting frame is cross-origin or sandboxed; window-focus-policy-header.html and window-focus-policy-header-self.html: the subtest with a cross-origin frame in each; window-focus-policy-header-delegates.html: all three (14 in all) | limit of script | A page's script can't reach into a frame of another origin. (Such a frame can load the polyfill itself; these don't.) |
 
 ## Mutation check
 
 The polyfill fails every subtest, so the tests were checked with a script that models a native implementation in every
-frame and window. All 72 subtests pass on it, in headless Chrome and in a real window, where opening a second window
-takes the focus away. These copies of it each have one plausible mistake, and each fails at least one subtest. The first
-20 ran before the last five subtests were added, so their counts are out of 67.
+frame and window.
+
+All 72 subtests pass on it, in headless Chrome and in a real window, where opening a second window takes the focus
+away. These copies of it each have one plausible mistake, and each fails at least one subtest.
+
+The first 20 ran before the last five subtests were added, so their counts are out of 67.
 
 | Mistake | Caught by |
 | --- | --- |
@@ -131,16 +152,20 @@ takes the focus away. These copies of it each have one plausible mistake, and ea
 | Listens for the events only at the top-level window | the same, only in a real window |
 | Always `active` in documents that follow the window | both subtests of window-focus-windows.html, only in a real window |
 
-The manual page was run in a real window too, with a script that opens and closes another window to move the focus. That
-window stood in for the other application, the other tab, the minimized window, and the address bar, and the page's
-`document.hidden` was simulated. It enables Pass on the model, and not on five wrong copies: always `active`, late by a task, style
-sheets evaluated only after the events, a change only in the document where the events fire, and events heard only at the
-top-level window.
+The manual page was run in a real window too, with a script that opens and closes another window to move the focus.
+That window stood in for the other application, the other tab, the minimized window, and the address bar, and the
+page's `document.hidden` was simulated.
+
+It enables Pass on the model, and not on five wrong copies: always `active`, late by a task, style sheets evaluated
+only after the events, a change only in the document where the events fire, and events heard only at the top-level
+window.
 
 ## Ambiguities and possible problems in the spec
 
-None left. The spec now settles the earlier ones: typing in the address bar makes the page `inactive`, so do a background tab
-and a minimized window, the value changes before the first `focus` or `blur` event and in every document, and the
-restricted value changes whenever the result of the has focus steps does. A header that lists a frame's origin doesn't allow the
-frame by itself: this spec refers to "allowed to use", and Permissions Policy requires the `allow` attribute then (WF-25).
-The form-factor spec has another rule, because its policy is that of a client hint.
+None left. The spec now settles the earlier ones: typing in the address bar makes the page `inactive`, so do a
+background tab and a minimized window, the value changes before the first `focus` or `blur` event and in every
+document, and the restricted value changes whenever the result of the has focus steps does.
+
+A header that lists a frame's origin doesn't allow the frame by itself: this spec refers to "allowed to use", and
+Permissions Policy requires the `allow` attribute then (WF-25). The form-factor spec has another rule, because its
+policy is that of a client hint.

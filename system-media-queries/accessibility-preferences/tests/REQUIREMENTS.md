@@ -5,18 +5,31 @@ with the subtests that check it, and the parts of
 [Privacy Protections for Media Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/)
 that it uses. Rows marked "Derived" follow from Media Queries, CSSOM, or CSS Syntax.
 
-How it's checked: **automated** (testharness.js, and one reftest), or **manual** (a person with a device, with a
-`*-manual.html` page or the [native demo](../demo/), and script checks what it can).
+How it's checked:
 
-Summary: 58 requirements. **8 covered**, **15 partly**, **28 manual**, **no gaps**, **5 untestable**, **2 n/a**.
+- **automated** (testharness.js, and one reftest)
+- **manual** (a person with a device, with a `*-manual.html` page or the [native demo](../demo/), and script checks
+  what it can)
+
+Summary: 58 requirements.
+
+- **8 covered**
+- **15 partly**
+- **28 manual**
+- **no gaps**
+- **5 untestable**
+- **2 n/a**
 
 Before this work the tests had 74 subtests in 1 file and no manual page. Now there are 140 subtests in 8 files and 3 manual
 pages. In a stock browser none of them passes (2 did before), so [baseline-passes.json](baseline-passes.json) is empty.
 
-**What an ordinary machine can't show.** On a machine with every setting off, a correct browser and one that reveals the
-settings to every document give the same results: `no-preference` everywhere. There the tests find a feature that is
-missing, unknown, always on, or wrong in its syntax or its policy, and nothing about privacy. No test API turns a setting on,
-or shares it. So run the automated tests three times on a machine that has at least one of the settings:
+**What an ordinary machine can't show.** On a machine with every setting off, a correct browser and one that reveals
+the settings to every document give the same results: `no-preference` everywhere.
+
+There the tests find a feature that is missing, unknown, always on, or wrong in its syntax or its policy, and nothing
+about privacy. No test API turns a setting on, or shares it.
+
+So run the automated tests three times on a machine that has at least one of the settings:
 
 1. With every setting off.
 2. With the settings on, and not shared. This finds a browser that lets a page measure a private setting.
@@ -27,10 +40,14 @@ Every automated test must pass each time. They never show what is painted: only 
 turned on, can. A reftest can't assume the setting, so the one here checks what must *not* be painted, and needs run 2
 or 3 to find a mistake. "Partly: the same" in the table means this limit.
 
-Subtest names are quoted exactly. `main` stands for `accessibility-preferences.html`, and `syntax.html`, `contexts.html`,
-`frames.html`, `policy.html`, `policy-header.html`, `protected.html`, `protected-paint.html`, `private-manual.html`,
-`sharing-manual.html`, and `change-manual.html` for `accessibility-preferences-syntax.html` and so on. Every subtest that asserts
-that something is unknown, doesn't match, isn't fetched, or doesn't change first proves that the features are known.
+Subtest names are quoted exactly.
+
+`main` stands for `accessibility-preferences.html`, and `syntax.html`, `contexts.html`, `frames.html`, `policy.html`,
+`policy-header.html`, `protected.html`, `protected-paint.html`, `private-manual.html`, `sharing-manual.html`, and
+`change-manual.html` for `accessibility-preferences-syntax.html` and so on.
+
+Every subtest that asserts that something is unknown, doesn't match, isn't fetched, or doesn't change first proves
+that the features are known.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -76,16 +93,16 @@ that something is unknown, doesn't match, isn't fetched, or doesn't change first
 | AP-40 | [privacy: #paint-groups](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-groups) | `opacity` and `filter` are paint-only on a stable paint group, and keep the observable value on any other element. | private-manual.html, both tables; protected-paint.html (the elements that aren't groups); protected.html (computed style of ones that are) | automated + manual | partly: the same |
 | AP-41 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | With full evaluation, delayed change delivery: a page starts with the actual value, also when the user navigates or reloads it, and that isn't a delivery. | change-manual.html (its first step reloads with the setting off) | manual | manual |
 | AP-42 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A hidden page gets no change. When it becomes visible, all of its documents get the change in the task that fires `visibilitychange`. | change-manual.html, step 1 | manual | manual, checked by script in five documents. Script can hardly tell a value that a timer with no delay brings, just after the task, from one that comes in it |
-| AP-43 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A visible page gets a change after a random delay between zero and the maximum delay, 60 seconds (#changes), chosen "independently for this page and this change". | change-manual.html, step 2 and its windows | manual | manual: script measures the delay of the page, and of two other windows. It fails a delay of the page over 65 seconds, two pairs of windows, one after the other, that share a delay or a moment (within 0.45 seconds; chance: once in about 1,100 tests), and delays that are all short, such as three under 4.8 seconds (once in 2,000). Pass needs the windows, unless the browser can't open them or keep them visible. That the delay is uniform isn't checked |
+| AP-43 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A visible page gets a change after a random delay between zero and the maximum delay, 60 seconds (#changes), chosen "independently for this page and this change". | change-manual.html, step 2 and its windows | manual | manual: script measures the delay of the page, and of two other windows.<br><br>It fails a delay of the page over 65 seconds, two pairs of windows, one after the other, that share a delay or a moment (within 0.45 seconds; chance: once in about 1,100 tests), and delays that are all short, such as three under 4.8 seconds (once in 2,000).<br><br>Pass needs the windows, unless the browser can't open them or keep them visible. That the delay is uniform isn't checked |
 | AP-44 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | At least the minimum interval, 10 minutes (#changes), passes between two values delivered to a page, also when it is shown again. A delivery cancels a pending one. | change-manual.html, step 2, the optional round, and the second optional variant of step 1 | manual | manual, measured by script in five documents |
 | AP-45 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A delivery restyles all documents of the page that use full evaluation, and fires `change` events. A value that changes, and changes back before the delay is over, delivers nothing. | change-manual.html, both steps, and the first optional variant of step 1 | manual | manual. For the second sentence the tester reads the log |
 | AP-46 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | Restored from the back/forward cache, a page gets the change as it becomes visible. | change-manual.html, the last optional variant of step 1 | manual | manual |
 | AP-55 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | All documents of a page, whatever their origins, get a change in the same rendering update. | change-manual.html, step 1 and step 2 | manual | manual: script compares the page and its four cross-origin frames, and fails two that are more than 1 second apart. A smaller difference isn't found, because a frame in another process can report a moment later |
-| AP-56 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A document created later, such as in a new frame, "uses the delivered value that its page has then, not the actual value". | change-manual.html, both steps | manual | manual: about once a second, script adds a frame, reads its value, and removes it: by turns `about:blank`, `srcdoc` with the page's origin, and sandboxed. It fails one that differs from the page. It can't find a frame that has the change less than a second before the page, or a leak while the browser stops the timers of a hidden page. Automated tests can't see this, because without a change every value is the same |
+| AP-56 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A document created later, such as in a new frame, "uses the delivered value that its page has then, not the actual value". | change-manual.html, both steps | manual | manual: about once a second, script adds a frame, reads its value, and removes it: by turns `about:blank`, `srcdoc` with the page's origin, and sandboxed.<br><br>It fails one that differs from the page.<br><br>It can't find a frame that has the change less than a second before the page, or a leak while the browser stops the timers of a hidden page.<br><br>Automated tests can't see this, because without a change every value is the same |
 | AP-57 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A page that another page's script opens starts with that page's delivered value, and not with the actual one. It then gets the change after a delay of its own, without waiting for the minimum interval. | change-manual.html, the windows of step 2 | manual | manual: script reads the window's first document as soon as it opens, and the value again when it has loaded |
 | AP-58 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A page that is navigated or reloaded by script, or by `<meta http-equiv=refresh>`, keeps its delivered value, a pending delivery, and the time of the last one. | change-manual.html, the windows of step 2 | manual | manual: each window reloads itself once while it waits. Script fails the browser if every window has the change after that. Only the value and only `location.reload()` are checked |
 | AP-47 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | With protected evaluation, a change is painted without the delay, "but only as [Privacy Protections] allows: the next time the affected elements are painted for some other reason, or in a repaint that the document can't detect". | private-manual.html, steps 2 and 3 | manual | manual: codes by eye, and script watches that nothing else changes. The browser may wait for a reason to paint, so the page has a button that gives it one |
-| AP-52 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | When the user stops sharing, or turns the feature off, "documents that use full evaluation for the feature stop doing so immediately, without the delay". | sharing-manual.html, steps 2 and 4; native demo "When you share a setting, the page can change its layout" | manual | manual: script fails the page or the allowed frame if it still sees the setting 5 seconds after the tester says so, or if one stops 5 seconds after the other. If the tester changes the choice in another tab, showing the page again would also bring a delayed change, so a wrong delay shows only where the page stays visible |
+| AP-52 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | When the user stops sharing, or turns the feature off, "documents that use full evaluation for the feature stop doing so immediately, without the delay". | sharing-manual.html, steps 2 and 4; native demo "When you share a setting, the page can change its layout" | manual | manual: script fails the page or the allowed frame if it still sees the setting 5 seconds after the tester says so, or if one stops 5 seconds after the other.<br><br>If the tester changes the choice in another tab, showing the page again would also bring a delayed change, so a wrong delay shows only where the page stays visible |
 | AP-53 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | When the sharing choice becomes shared, "a document that already exists keeps using protected evaluation until it is loaded again". | sharing-manual.html, step 3 | manual | manual: script requires 10 seconds in which the open documents see nothing, and after a reload two that see the setting |
 | AP-54 | [#changes](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes) | After sharing stops, an open document uses protected evaluation: the setting is still painted with paint-only properties, and its layout is that of `no-preference`. | sharing-manual.html, step 2 | manual | manual: the tester types the codes that four documents paint, and script checks the width of the boxes |
 | AP-48 | [#user-control](https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#user-control) | The user can turn a feature off for the web without changing the setting, and its actual value is then `no-preference` in every document, also in what is painted. | sharing-manual.html, step 4; native demo "You can turn the features off for the web" | manual | manual: the tester types the codes that four documents paint |
@@ -112,7 +129,7 @@ them. The numbers are the differences in the [polyfill README](../polyfill/READM
 | Subtests | Label | Why |
 | --- | --- | --- |
 | frames.html: the four subtests with a cross-origin frame or a sandboxed one that see no-preference, and the four with such a frame that is allowed; policy-header.html: "the frames of that page see no-preference, whatever their allow attribute" | limit of script | A script can't change `matchMedia()` or style sheets in a frame of another origin (2). |
-| Every other subtest (131) | polyfill gap | The polyfill rewrites `@media` rules of the page only. It doesn't replace `matchMedia()`, which these subtests read, at least to prove that the features are known, and it doesn't handle media attributes, `@import`, SVG images, same-origin frames, or the policy-controlled feature (2, 3, and 4). |
+| Every other subtest (131) | polyfill gap | The polyfill rewrites `@media` rules of the page only.<br><br>It doesn't replace `matchMedia()`, which these subtests read, at least to prove that the features are known, and it doesn't handle media attributes, `@import`, SVG images, same-origin frames, or the policy-controlled feature (2, 3, and 4). |
 
 ## Mutation check
 
@@ -141,16 +158,18 @@ each have one plausible mistake:
 | `<source media>` uses the actual value | on, shared | protected.html: both "… a source element is chosen by the observable value" subtests |
 | An SVG image uses the actual value | on, shared | protected.html "an SVG image drawn into a canvas shows the observable style" |
 
-The manual pages were run with the model too, and a script in the tester's place. private-manual.html enables Pass when the codes
-are right with the setting on and then off, also when the page is reloaded in between, and not in a browser where a document learns of the change. sharing-manual.html enables Pass for a
-correct browser; it doesn't where the frame that isn't allowed sees the setting, where a document that is open goes on seeing the
-setting after sharing stops, where the page and the allowed frame stop at different moments, or where an open document begins to
-see a setting as soon as it is shared. change-manual.html
-shares its script with the page of `connection`, which was checked with a scaled model of delayed change delivery and many wrong
-ones: [its requirements](../../network/tests/REQUIREMENTS.md#mutation-check) list them. With `prefers-bold-text` the correct
-model enables Pass (6 runs), and a delay for each document, new frames that get the actual value, and a constant delay are
-failed. The painted style itself hasn't been
-tested with any browser, because none that we could run has one.
+The manual pages were run with the model too, and a script in the tester's place. private-manual.html enables Pass
+when the codes are right with the setting on and then off, also when the page is reloaded in between, and not in a
+browser where a document learns of the change. sharing-manual.html enables Pass for a correct browser; it doesn't
+where the frame that isn't allowed sees the setting, where a document that is open goes on seeing the setting after
+sharing stops, where the page and the allowed frame stop at different moments, or where an open document begins to see
+a setting as soon as it is shared. change-manual.html shares its script with the page of `connection`, which was
+checked with a scaled model of delayed change delivery and many wrong ones: [its
+requirements](../../network/tests/REQUIREMENTS.md#mutation-check) list them.
+
+With `prefers-bold-text` the correct model enables Pass (6 runs), and a delay for each document, new frames that get
+the actual value, and a constant delay are failed. The painted style itself hasn't been tested with any browser,
+because none that we could run has one.
 
 ## Ambiguities and possible problems in the spec
 
@@ -158,8 +177,12 @@ Listed for the editor; the spec is unchanged, and the tests avoid the case. The 
 the spec: when an open document moves between full and protected evaluation (AP-52 to AP-54), and when a change is painted
 (AP-47).
 
-1. **"Its painted style updates immediately".** Privacy Protections (#delivery-definitions) still says that "a document that uses
-   protected evaluation for the feature doesn't observe its value, so its painted style updates immediately". That contradicts
-   #constant-work there ("The new painted style is used the next time the affected elements are painted for some other
-   reason, or in a repaint that is produced off the document's main thread") and #changes in this spec. The tests follow the
-   last two. "So the delay doesn't apply to its painted style, which changes as #constant-work says" would settle it.
+1. **"Its painted style updates immediately".** Privacy Protections (#delivery-definitions) still says that "a
+   document that uses protected evaluation for the feature doesn't observe its value, so its painted style updates
+   immediately".
+
+   That contradicts #constant-work there ("The new painted style is used the next time the affected elements are
+   painted for some other reason, or in a repaint that is produced off the document's main thread") and #changes in
+   this spec. The tests follow the last two.
+
+   "So the delay doesn't apply to its painted style, which changes as #constant-work says" would settle it.
