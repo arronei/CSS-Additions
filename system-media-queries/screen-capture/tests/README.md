@@ -59,5 +59,5 @@ CHROME_ARGS="--auto-accept-this-tab-capture --window-size=1200,1000" node tools/
 800 by 600 page of the tests. Without it a capture shows only part of the page, and in headless Chrome screenshots after a capture, such as those of
 reftests, are wrong. The same switch works with web-platform-tests: `./wpt run --binary-arg=--auto-accept-this-tab-capture chrome <test>`.
 
-In a browser that has the feature, and a runner that doesn't accept the capture, or captures a made-up picture as Chromium's content_shell does, both tests end with PRECONDITION_FAILED after a few seconds, which says nothing about
+In a browser that has the feature, and a runner that doesn't accept the capture, both tests end with PRECONDITION_FAILED after a few seconds, which says nothing about
 the browser. So do most subtests that read captured frames when the capture is scaled down. In a browser without the feature, all fail at once.
