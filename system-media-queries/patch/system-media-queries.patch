@@ -1,6 +1,6 @@
-From e6ae130512d90e1dae9f49151fa7eb3ca99c713f Mon Sep 17 00:00:00 2001
+From dd86c79cadcd8c3e360237af9ad44a2eb4f40850 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <4141737+arronei@users.noreply.github.com>
-Date: Thu, 31 Dec 2026 13:18:58 +0000
+Date: Thu, 31 Dec 2026 13:42:03 +0000
 Subject: [PATCH] System media queries
 
 Adds the system media features: prefers-reduced-power, network, connection,
@@ -25,6 +25,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../web_preferences_mojom_traits.h            |    4 +
  .../public/devtools_protocol/domains/Page.pdl |    4 +
  .../webpreferences/web_preferences.mojom      |    3 +
+ third_party/blink/public/web/web_settings.h   |    3 +
  .../core/animation/compositor_animations.cc   |   10 +
  .../core/animation/keyframe_effect.cc         |    7 +
  third_party/blink/renderer/core/css/DEPS      |    6 +
@@ -59,6 +60,8 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../core/css/system_media_query_delivery.h    |  144 ++
  .../blink/renderer/core/dom/element.cc        |    4 +
  .../core/editing/caret_display_item_client.cc |    5 +
+ .../core/exported/web_settings_impl.cc        |    4 +
+ .../core/exported/web_settings_impl.h         |    1 +
  .../renderer/core/exported/web_view_impl.cc   |   12 +
  .../renderer/core/frame/local_dom_window.cc   |    7 +
  .../blink/renderer/core/frame/local_frame.cc  |    8 +
@@ -259,7 +262,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 247 files changed, 17296 insertions(+), 45 deletions(-)
+ 250 files changed, 17304 insertions(+), 45 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/protected_media_condition.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
@@ -789,6 +792,20 @@ index 6669c323fe4ba6db59e6bc1dce13a89de5bce3f0..2cc7716cf614b312f14a3f436d1b4323
    bool preloading_disabled;
    bool local_storage_enabled;
    bool tabs_to_links;
+diff --git a/third_party/blink/public/web/web_settings.h b/third_party/blink/public/web/web_settings.h
+index 7f0056b32ac4cc0bdc84d1bf7d6a461233d653d4..8e32432d0e3b75b480c95d96fe8b6ba72c20a39a 100644
+--- a/third_party/blink/public/web/web_settings.h
++++ b/third_party/blink/public/web/web_settings.h
+@@ -181,6 +181,9 @@ class WebSettings {
+   virtual void SetPasswordEchoEnabledTouch(bool) = 0;
+   virtual void SetPluginsEnabled(bool) = 0;
+   virtual void SetPresentationReceiver(bool) = 0;
++  // WPI: whether the page is being captured, as a tab capture does.
++  // https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/
++  virtual void SetPageIsCaptured(bool) = 0;
+   virtual void SetAvailablePointerTypes(int) = 0;
+   virtual void SetPrimaryPointerType(blink::mojom::PointerType) = 0;
+   virtual void SetAvailableHoverTypes(int) = 0;
 diff --git a/third_party/blink/renderer/core/animation/compositor_animations.cc b/third_party/blink/renderer/core/animation/compositor_animations.cc
 index 77b9771ad34a43b89081dde72a32a4ddda835c8d..5590c6aaa597c8a0fc77712fc61486cff4c28189 100644
 --- a/third_party/blink/renderer/core/animation/compositor_animations.cc
@@ -4519,6 +4536,33 @@ index 065a1974880898495255911939e8659a103e9ab6..aa76d97afb1c836f80d3c9a383ad8c39
      new_color = caret_position.AnchorNode()->GetLayoutObject()->ResolveColor(
          GetCSSPropertyCaretColor());
    }
+diff --git a/third_party/blink/renderer/core/exported/web_settings_impl.cc b/third_party/blink/renderer/core/exported/web_settings_impl.cc
+index 5e53ca317c2daff975d1073aaa35cf08994c4729..b6598482f604e56e659fa94a3821804f534bfef7 100644
+--- a/third_party/blink/renderer/core/exported/web_settings_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_settings_impl.cc
+@@ -504,6 +504,10 @@ void WebSettingsImpl::SetPresentationReceiver(bool enabled) {
+   settings_->SetPresentationReceiver(enabled);
+ }
+ 
++void WebSettingsImpl::SetPageIsCaptured(bool enabled) {
++  settings_->SetPageIsCaptured(enabled);
++}
++
+ void WebSettingsImpl::SetHighlightAds(bool enabled) {
+   settings_->SetHighlightAds(enabled);
+ }
+diff --git a/third_party/blink/renderer/core/exported/web_settings_impl.h b/third_party/blink/renderer/core/exported/web_settings_impl.h
+index 962ef0157151f3f22bb34b36e9f37b244fbd7ba8..a6f6576eb287234f3014aee9844c12e182fb6444 100644
+--- a/third_party/blink/renderer/core/exported/web_settings_impl.h
++++ b/third_party/blink/renderer/core/exported/web_settings_impl.h
+@@ -106,6 +106,7 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
+   void SetFullscreenSupported(bool) override;
+   void SetHideDownloadUI(bool) override;
+   void SetPresentationReceiver(bool) override;
++  void SetPageIsCaptured(bool) override;
+   void SetHighlightAds(bool) override;
+   void SetInspectorHighlightAds(bool) override;
+   void SetHyperlinkAuditingEnabled(bool) override;
 diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
 index 592dfc51e0429c14e5eaec71468d58d69522a294..65e45beef0b3236a7c38ea32d6bfdfaa1f7cbf79 100644
 --- a/third_party/blink/renderer/core/exported/web_view_impl.cc

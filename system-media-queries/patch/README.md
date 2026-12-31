@@ -196,6 +196,7 @@ The patch changes these files:
 - `third_party/blink/public/common/web_preferences/web_preferences_mojom_traits.h`
 - `third_party/blink/public/devtools_protocol/domains/Page.pdl`
 - `third_party/blink/public/mojom/webpreferences/web_preferences.mojom`
+- `third_party/blink/public/web/web_settings.h`
 - `third_party/blink/renderer/core/animation/compositor_animations.cc`
 - `third_party/blink/renderer/core/animation/keyframe_effect.cc`
 - `third_party/blink/renderer/core/css/DEPS`
@@ -230,6 +231,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/system_media_query_delivery.h`
 - `third_party/blink/renderer/core/dom/element.cc`
 - `third_party/blink/renderer/core/editing/caret_display_item_client.cc`
+- `third_party/blink/renderer/core/exported/web_settings_impl.cc`
+- `third_party/blink/renderer/core/exported/web_settings_impl.h`
 - `third_party/blink/renderer/core/exported/web_view_impl.cc`
 - `third_party/blink/renderer/core/frame/local_dom_window.cc`
 - `third_party/blink/renderer/core/frame/local_frame.cc`
