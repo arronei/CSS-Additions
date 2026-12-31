@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/hit-area`.
 
-Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 03:13 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 34 tests: 33 passed, 1 skipped.
 
@@ -34,23 +34,23 @@ Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `hit-area/tests/hit-area-transforms.html` (14/14 subtests)
 - `hit-area/tests/hit-area-unchanged.html` (6/6 subtests)
 - `hit-area/tests/hit-area-values.html` (60/60 subtests)
+- `wpt_internal/hit-area/hit-area-values.html`
+- `wpt_internal/hit-area/hit-area-unchanged.html`
+- `wpt_internal/hit-area/hit-area-parsing.html`
+- `wpt_internal/hit-area/hit-area-fragments.html`
+- `wpt_internal/hit-area/hit-area-events.html`
+- `wpt_internal/hit-area/hit-area-size.html`
+- `wpt_internal/hit-area/hit-area-nearest.html`
+- `wpt_internal/hit-area/hit-area-animation.html`
+- `wpt_internal/hit-area/hit-area-arbitration.html`
+- `wpt_internal/hit-area/hit-area-touch.html`
+- `wpt_internal/hit-area/edge-cases.html`
+- `wpt_internal/hit-area/hit-area-ancestors.html`
 - `wpt_internal/hit-area/hit-area-input.html`
 - `wpt_internal/hit-area/hit-area-clipping.html`
-- `wpt_internal/hit-area/hit-area-parsing.html`
-- `wpt_internal/hit-area/hit-area-transforms.html`
-- `wpt_internal/hit-area/hit-area-fragments.html`
-- `wpt_internal/hit-area/hit-area-area.html`
-- `wpt_internal/hit-area/hit-area-arbitration.html`
-- `wpt_internal/hit-area/hit-area-unchanged.html`
 - `wpt_internal/hit-area/hit-area-paint.html`
-- `wpt_internal/hit-area/hit-area-animation.html`
-- `wpt_internal/hit-area/edge-cases.html`
-- `wpt_internal/hit-area/hit-area-events.html`
-- `wpt_internal/hit-area/hit-area-values.html`
-- `wpt_internal/hit-area/hit-area-nearest.html`
-- `wpt_internal/hit-area/hit-area-touch.html`
-- `wpt_internal/hit-area/hit-area-ancestors.html`
-- `wpt_internal/hit-area/hit-area-size.html`
+- `wpt_internal/hit-area/hit-area-transforms.html`
+- `wpt_internal/hit-area/hit-area-area.html`
 
 </details>
 
