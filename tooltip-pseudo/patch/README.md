@@ -1,8 +1,9 @@
 # Try The `::tooltip` pseudo-element in Chromium
 
+**The proposal was archived on December 31, 2026**, so this patch is no longer built, tested or updated. What this page says is the last state that was recorded. [Why it was archived](../)
+
 This folder holds a Chromium patch that implements [The `::tooltip` pseudo-element](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
