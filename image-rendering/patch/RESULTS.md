@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/image-rendering`.
 
-Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 02:55 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 148 tests: 147 passed, 1 skipped.
 
@@ -90,81 +90,81 @@ Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `image-rendering/tests/image-rendering-video.html` (1/1 subtests)
 - `image-rendering/tests/image-rendering-wide-gamut.html` (1/1 subtests)
 - `image-rendering/tests/image-rendering-zoom.html` (1/1 subtests)
-- `wpt_internal/image-rendering/image-rendering-svg-image.html`
-- `wpt_internal/image-rendering/image-rendering-inherited.html`
-- `wpt_internal/image-rendering/image-rendering-object-fit-cover.html`
-- `wpt_internal/image-rendering/image-rendering-wide-gamut.html`
-- `wpt_internal/image-rendering/image-rendering-mask-image.html`
-- `wpt_internal/image-rendering/image-rendering-background-crop.html`
-- `wpt_internal/image-rendering/image-rendering-background-repeat.html`
-- `wpt_internal/image-rendering/image-rendering-canvas.html`
 - `wpt_internal/image-rendering/image-rendering-object-view-box.html`
-- `wpt_internal/image-rendering/image-rendering-animated-image.html`
-- `wpt_internal/image-rendering/image-rendering-mixed-scale.html`
-- `wpt_internal/image-rendering/image-rendering-space-oklab.html`
-- `wpt_internal/image-rendering/image-rendering-lanczos-enlarge.html`
-- `wpt_internal/image-rendering/canvas-drawn-again.html`
-- `wpt_internal/image-rendering/image-rendering-space-lab.html`
-- `wpt_internal/image-rendering/image-rendering-hint-auto-linear.html`
-- `wpt_internal/image-rendering/image-rendering-alpha-clamp.html`
-- `wpt_internal/image-rendering/image-rendering-space-xyz.html`
-- `wpt_internal/image-rendering/image-rendering-bilinear-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-space-display-p3-linear.html`
-- `wpt_internal/image-rendering/image-rendering-space-no-blend.html`
-- `wpt_internal/image-rendering/image-rendering-unscaled.html`
-- `wpt_internal/image-rendering/image-rendering-space-a98-rgb.html`
-- `wpt_internal/image-rendering/image-rendering-transform-scale.html`
-- `wpt_internal/image-rendering/image-rendering-premultiplied.html`
-- `wpt_internal/image-rendering/image-rendering-object-fit-contain.html`
-- `wpt_internal/image-rendering/image-rendering-nearest-neighbor-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-space-rec2020.html`
-- `wpt_internal/image-rendering/image-rendering-box-enlarge.html`
-- `wpt_internal/image-rendering/image-rendering-srgb-linear.html`
-- `wpt_internal/image-rendering/image-rendering-object.html`
-- `wpt_internal/image-rendering/image-rendering-video.html`
 - `wpt_internal/image-rendering/image-rendering-rotate.html`
 - `wpt_internal/image-rendering/image-rendering-rotate-middle.html`
-- `wpt_internal/image-rendering/image-rendering-space-display-p3.html`
-- `wpt_internal/image-rendering/image-rendering-full-precision.html`
-- `wpt_internal/image-rendering/image-rendering-list-style-image.html`
-- `wpt_internal/image-rendering/image-rendering-space-alpha.html`
-- `wpt_internal/image-rendering/image-rendering-zoom.html`
-- `wpt_internal/image-rendering/image-rendering-cascade.html`
-- `wpt_internal/image-rendering/image-rendering-box-uneven.html`
-- `wpt_internal/image-rendering/image-rendering-dynamic.html`
-- `wpt_internal/image-rendering/image-rendering-values.html`
-- `wpt_internal/image-rendering/image-rendering-after-transition.html`
 - `wpt_internal/image-rendering/image-rendering-accessible-name.html`
-- `wpt_internal/image-rendering/image-rendering-border-image.html`
-- `wpt_internal/image-rendering/image-rendering-perspective.html`
-- `wpt_internal/image-rendering/image-rendering-nearest-neighbor-centers.html`
-- `wpt_internal/image-rendering/image-rendering-unaligned.html`
 - `wpt_internal/image-rendering/edge-cases.html`
-- `wpt_internal/image-rendering/image-rendering-lanczos-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-skew.html`
-- `wpt_internal/image-rendering/image-rendering-bilinear-enlarge.html`
-- `wpt_internal/image-rendering/transform-changed.html`
-- `wpt_internal/image-rendering/image-rendering-hint-smooth-linear.html`
-- `wpt_internal/image-rendering/image-rendering-space-prophoto-rgb.html`
-- `wpt_internal/image-rendering/image-rendering-no-pixels.html`
-- `wpt_internal/image-rendering/image-rendering-clip.html`
-- `wpt_internal/image-rendering/image-rendering-decode-size.html`
-- `wpt_internal/image-rendering/image-rendering-background.html`
-- `wpt_internal/image-rendering/image-rendering-flip.html`
 - `wpt_internal/image-rendering/image-rendering-orientation.html`
-- `wpt_internal/image-rendering/image-rendering-svg-raster.html`
-- `wpt_internal/image-rendering/image-rendering-filters-parsing.html`
-- `wpt_internal/image-rendering/image-rendering-fractional-size.html`
-- `wpt_internal/image-rendering/image-rendering-inherited-from-parent.html`
-- `wpt_internal/image-rendering/image-rendering-bicubic-enlarge.html`
-- `wpt_internal/image-rendering/image-rendering-rotate-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-bicubic-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-box-shrink.html`
-- `wpt_internal/image-rendering/image-rendering-video-poster.html`
 - `wpt_internal/image-rendering/image-rendering-input-image.html`
+- `wpt_internal/image-rendering/image-rendering-space-lab.html`
+- `wpt_internal/image-rendering/image-rendering-bicubic-enlarge.html`
+- `wpt_internal/image-rendering/image-rendering-box-enlarge.html`
+- `wpt_internal/image-rendering/image-rendering-alpha-clamp.html`
+- `wpt_internal/image-rendering/image-rendering-inherited.html`
+- `wpt_internal/image-rendering/image-rendering-unaligned.html`
+- `wpt_internal/image-rendering/transform-changed.html`
+- `wpt_internal/image-rendering/image-rendering-inherited-from-parent.html`
+- `wpt_internal/image-rendering/image-rendering-lanczos-enlarge.html`
+- `wpt_internal/image-rendering/image-rendering-object-fit-cover.html`
+- `wpt_internal/image-rendering/image-rendering-perspective.html`
+- `wpt_internal/image-rendering/image-rendering-dynamic.html`
+- `wpt_internal/image-rendering/image-rendering-space-rec2020.html`
+- `wpt_internal/image-rendering/image-rendering-object.html`
+- `wpt_internal/image-rendering/image-rendering-canvas.html`
+- `wpt_internal/image-rendering/image-rendering-box-uneven.html`
+- `wpt_internal/image-rendering/image-rendering-premultiplied.html`
+- `wpt_internal/image-rendering/image-rendering-background.html`
+- `wpt_internal/image-rendering/image-rendering-cascade.html`
+- `wpt_internal/image-rendering/image-rendering-lanczos-shrink.html`
+- `wpt_internal/image-rendering/image-rendering-values.html`
+- `wpt_internal/image-rendering/image-rendering-object-fit-contain.html`
+- `wpt_internal/image-rendering/image-rendering-srgb-linear.html`
+- `wpt_internal/image-rendering/image-rendering-nearest-neighbor-centers.html`
+- `wpt_internal/image-rendering/canvas-drawn-again.html`
+- `wpt_internal/image-rendering/image-rendering-transform-scale.html`
+- `wpt_internal/image-rendering/image-rendering-hint-smooth-linear.html`
 - `wpt_internal/image-rendering/image-rendering-rotate-90.html`
-- `wpt_internal/image-rendering/image-rendering-content.html`
+- `wpt_internal/image-rendering/image-rendering-after-transition.html`
+- `wpt_internal/image-rendering/image-rendering-bilinear-enlarge.html`
+- `wpt_internal/image-rendering/image-rendering-svg-image.html`
+- `wpt_internal/image-rendering/image-rendering-space-oklab.html`
+- `wpt_internal/image-rendering/image-rendering-background-crop.html`
+- `wpt_internal/image-rendering/image-rendering-clip.html`
+- `wpt_internal/image-rendering/image-rendering-space-prophoto-rgb.html`
+- `wpt_internal/image-rendering/image-rendering-space-xyz.html`
+- `wpt_internal/image-rendering/image-rendering-mask-image.html`
+- `wpt_internal/image-rendering/image-rendering-rotate-shrink.html`
+- `wpt_internal/image-rendering/image-rendering-svg-raster.html`
+- `wpt_internal/image-rendering/image-rendering-box-shrink.html`
+- `wpt_internal/image-rendering/image-rendering-filters-parsing.html`
+- `wpt_internal/image-rendering/image-rendering-zoom.html`
+- `wpt_internal/image-rendering/image-rendering-space-a98-rgb.html`
+- `wpt_internal/image-rendering/image-rendering-list-style-image.html`
+- `wpt_internal/image-rendering/image-rendering-space-no-blend.html`
+- `wpt_internal/image-rendering/image-rendering-space-display-p3.html`
+- `wpt_internal/image-rendering/image-rendering-hint-auto-linear.html`
+- `wpt_internal/image-rendering/image-rendering-bicubic-shrink.html`
+- `wpt_internal/image-rendering/image-rendering-nearest-neighbor-shrink.html`
+- `wpt_internal/image-rendering/image-rendering-no-pixels.html`
+- `wpt_internal/image-rendering/image-rendering-space-display-p3-linear.html`
+- `wpt_internal/image-rendering/image-rendering-fractional-size.html`
+- `wpt_internal/image-rendering/image-rendering-wide-gamut.html`
+- `wpt_internal/image-rendering/image-rendering-skew.html`
+- `wpt_internal/image-rendering/image-rendering-video.html`
 - `wpt_internal/image-rendering/image-rendering-nearest-neighbor-enlarge.html`
+- `wpt_internal/image-rendering/image-rendering-video-poster.html`
+- `wpt_internal/image-rendering/image-rendering-unscaled.html`
+- `wpt_internal/image-rendering/image-rendering-content.html`
+- `wpt_internal/image-rendering/image-rendering-border-image.html`
+- `wpt_internal/image-rendering/image-rendering-decode-size.html`
+- `wpt_internal/image-rendering/image-rendering-mixed-scale.html`
+- `wpt_internal/image-rendering/image-rendering-full-precision.html`
+- `wpt_internal/image-rendering/image-rendering-background-repeat.html`
+- `wpt_internal/image-rendering/image-rendering-flip.html`
+- `wpt_internal/image-rendering/image-rendering-animated-image.html`
+- `wpt_internal/image-rendering/image-rendering-space-alpha.html`
+- `wpt_internal/image-rendering/image-rendering-bilinear-shrink.html`
 
 </details>
 
