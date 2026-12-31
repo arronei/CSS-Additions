@@ -102,7 +102,7 @@ requirement in the spec, and which requirements have no test.
 | [Hidden until found](../visibility-hidden-until-found/) | [Tests](../visibility-hidden-until-found/tests/) | [What the spec requires](../visibility-hidden-until-found/tests/REQUIREMENTS.md) |
 | [Note presentations](../note-presentations/) | [Tests](../note-presentations/tests/) | [What the spec requires](../note-presentations/tests/REQUIREMENTS.md) |
 
-### Tooltips and controls
+### Controls
 
 | Proposal | Tests | Requirements |
 | --- | --- | --- |

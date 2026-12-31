@@ -8,7 +8,7 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 **These are ideas, not finished designs.** Start with a demo, which works in the browser you have. Every proposal is at
 [stage 0](process/): no standards group is considering it yet.
 
-[Media and container queries](#media-and-container-queries) · [Layout and position](#layout-and-position) · [Images and text](#images-and-text) · [Tooltips and controls](#tooltips-and-controls) · [Interaction](#interaction)
+[Media and container queries](#media-and-container-queries) · [Layout and position](#layout-and-position) · [Images and text](#images-and-text) · [Controls](#controls) · [Interaction](#interaction)
 
 [See them with pictures and search](https://arronei.github.io/CSS-Additions/)
 
@@ -44,7 +44,7 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 | [Hidden until found](visibility-hidden-until-found/) | Hides closed content completely, and lets find-in-page open it. | [Demo](visibility-hidden-until-found/polyfill/demo.html) | [Patch](visibility-hidden-until-found/patch/) |
 | [Note presentations](note-presentations/) | Shows footnotes in the margin or in a popover, without changing the markup. | [Demo](note-presentations/polyfill/demo.html) | [Patch](note-presentations/patch/) |
 
-## Tooltips and controls
+## Controls
 
 | Proposal | What it adds | Try it | Patch |
 | --- | --- | --- | --- |
