@@ -185,10 +185,13 @@ class Capture {
     assert_implements_optional(!Capture.refused, Capture.refused); // Don't wait again for each subtest.
     const capture = new Capture();
     document.documentElement.append((Capture.beacon ??= new Beacon()).strip);
+    // The size asks for a capture that isn't scaled down. In Chromium, a tab that is smaller than this size is drawn at up to
+    // twice its resolution while it's captured: that changes devicePixelRatio and fires resize events, whatever the page's
+    // style is. In content_shell the tab is as large as the page, so there the test asks for exactly that size.
+    const [width, height] = window.testRunner ? [innerWidth, innerHeight].map((size) => Math.ceil(size * devicePixelRatio)) : [4096, 4096];
     const button = test_driver.bless('start a capture of this tab', () => {
       const stream = navigator.mediaDevices.getDisplayMedia({
-        // The size asks for a capture that isn't scaled down.
-        video: { displaySurface: 'browser', resizeMode: 'none', width: { ideal: 4096 }, height: { ideal: 4096 }, cursor: 'never' },
+        video: { displaySurface: 'browser', resizeMode: 'none', width: { ideal: width }, height: { ideal: height }, cursor: 'never' },
         preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude',
       });
       return stream.then((value) => ({ value }), (error) => ({ error }));
