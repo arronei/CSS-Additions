@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/note-presentations`.
 
-Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 03:13 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 23 tests: 21 passed, 2 skipped.
 
@@ -30,16 +30,16 @@ Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `note-presentations/tests/note-presentations-rendering.html` (4/4 subtests)
 - `note-presentations/tests/note-presentations-sidenote.html` (24/24 subtests)
 - `wpt_internal/note-presentations/note-presentations-popover-position.html`
+- `wpt_internal/note-presentations/note-presentations-rendering.html`
+- `wpt_internal/note-presentations/edge-cases.html`
 - `wpt_internal/note-presentations/note-presentations-sidenote.html`
-- `wpt_internal/note-presentations/note-presentations-parsing.html`
-- `wpt_internal/note-presentations/note-presentations-keyboard.html`
-- `wpt_internal/note-presentations/note-presentations-fragment.html`
+- `wpt_internal/note-presentations/note-presentations-popover.html`
 - `wpt_internal/note-presentations/note-presentations-calls.html`
 - `wpt_internal/note-presentations/note-presentations-accessibility.html`
-- `wpt_internal/note-presentations/note-presentations-rendering.html`
-- `wpt_internal/note-presentations/note-presentations-popover.html`
-- `wpt_internal/note-presentations/edge-cases.html`
+- `wpt_internal/note-presentations/note-presentations-parsing.html`
+- `wpt_internal/note-presentations/note-presentations-keyboard.html`
 - `wpt_internal/note-presentations/note-presentations-dynamic.html`
+- `wpt_internal/note-presentations/note-presentations-fragment.html`
 
 </details>
 
