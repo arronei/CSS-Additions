@@ -6105,7 +6105,9 @@ Ran 2026-12-31 23:52 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
-Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), on Windows.
+
+Passed on Linux. Still counts until it passes on Windows.
 
 5391 tests: 5298 passed, 11 skipped, 1 unexpected pass, 75 expected failures, 1 known failure, 1 flaky in Chromium, 4 unsteady.
 
@@ -12060,7 +12062,7 @@ Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Pending**
 
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy.
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy. A story that gives a number only with the feature off fails its suite.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
