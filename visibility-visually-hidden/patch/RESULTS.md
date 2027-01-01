@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/visibility-visually-hidden`.
 
-Ran 2026-12-31 02:46 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 05:36 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 25 tests: 22 passed, 3 skipped.
 
@@ -31,17 +31,17 @@ Ran 2026-12-31 02:46 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint-selection.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-parsing.html` (13/13 subtests)
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-content.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-selection.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-copy.https.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-find-in-page.tentative.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-author-rules.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
 - `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
 - `wpt_internal/visibility-visually-hidden/edge-cases.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-copy.https.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-content.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-author-rules.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-find-in-page.tentative.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-selection.html`
 
 </details>
 
