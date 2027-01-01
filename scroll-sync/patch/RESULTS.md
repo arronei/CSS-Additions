@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/scroll-sync`.
 
-Ran 2026-12-31 03:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 05:57 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 48 tests: 47 passed, 1 skipped.
 
@@ -41,30 +41,30 @@ Ran 2026-12-31 03:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `scroll-sync/tests/scroll-sync-viewport-quirks.html` (1/1 subtests)
 - `scroll-sync/tests/scroll-sync-viewport-writing-mode.html` (1/1 subtests)
 - `scroll-sync/tests/scroll-sync-viewport.html` (5/5 subtests)
-- `wpt_internal/scroll-sync/scroll-sync-axes.html`
-- `wpt_internal/scroll-sync/scroll-sync-one-document.html`
-- `wpt_internal/scroll-sync/scroll-sync-layout-changes.html`
-- `wpt_internal/scroll-sync/scroll-sync-animation.html`
-- `wpt_internal/scroll-sync/scroll-sync-held-user-input.html`
-- `wpt_internal/scroll-sync/scroll-sync-viewport-writing-mode.html`
-- `wpt_internal/scroll-sync/scroll-sync-viewport-quirks.html`
-- `wpt_internal/scroll-sync/scroll-sync-viewport.html`
-- `wpt_internal/scroll-sync/scroll-sync-held.html`
-- `wpt_internal/scroll-sync/scroll-sync-groups.html`
-- `wpt_internal/scroll-sync/scroll-sync-viewport-joining.html`
 - `wpt_internal/scroll-sync/scroll-sync-joining.html`
-- `wpt_internal/scroll-sync/scroll-sync-examples.html`
-- `wpt_internal/scroll-sync/scroll-sync-group-position.html`
-- `wpt_internal/scroll-sync/scroll-sync-scope.html`
-- `wpt_internal/scroll-sync/scroll-sync-parsing.html`
-- `wpt_internal/scroll-sync/scroll-sync-example-minimap.html`
-- `wpt_internal/scroll-sync/scroll-sync-synchronizing.html`
+- `wpt_internal/scroll-sync/scroll-sync-viewport-quirks.html`
+- `wpt_internal/scroll-sync/edge-cases.html`
+- `wpt_internal/scroll-sync/scroll-sync-layout-changes.html`
+- `wpt_internal/scroll-sync/scroll-sync-snap-and-anchor.html`
 - `wpt_internal/scroll-sync/scroll-sync-computed.html`
 - `wpt_internal/scroll-sync/scroll-sync-viewport-body.html`
-- `wpt_internal/scroll-sync/edge-cases.html`
-- `wpt_internal/scroll-sync/scroll-sync-snap-and-anchor.html`
+- `wpt_internal/scroll-sync/scroll-sync-viewport.html`
+- `wpt_internal/scroll-sync/scroll-sync-held.html`
 - `wpt_internal/scroll-sync/scroll-sync-triggers.html`
+- `wpt_internal/scroll-sync/scroll-sync-parsing.html`
+- `wpt_internal/scroll-sync/scroll-sync-synchronizing.html`
+- `wpt_internal/scroll-sync/scroll-sync-scope.html`
+- `wpt_internal/scroll-sync/scroll-sync-groups.html`
+- `wpt_internal/scroll-sync/scroll-sync-viewport-joining.html`
+- `wpt_internal/scroll-sync/scroll-sync-animation.html`
+- `wpt_internal/scroll-sync/scroll-sync-one-document.html`
+- `wpt_internal/scroll-sync/scroll-sync-group-position.html`
+- `wpt_internal/scroll-sync/scroll-sync-examples.html`
 - `wpt_internal/scroll-sync/scroll-sync-modes.html`
+- `wpt_internal/scroll-sync/scroll-sync-example-minimap.html`
+- `wpt_internal/scroll-sync/scroll-sync-held-user-input.html`
+- `wpt_internal/scroll-sync/scroll-sync-axes.html`
+- `wpt_internal/scroll-sync/scroll-sync-viewport-writing-mode.html`
 
 </details>
 
@@ -1275,7 +1275,7 @@ Ran 2026-12-30 05:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Pending**
 
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed; it runs on a PC that's also in use, so single stories are noisy.
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
