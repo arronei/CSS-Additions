@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/event-state`.
 
-Ran 2026-12-31 03:13 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 06:03 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 26 tests: 25 passed, 1 skipped.
 
@@ -30,19 +30,19 @@ Ran 2026-12-31 03:13 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `event-state/tests/event-fire-processing.html` (13/13 subtests)
 - `event-state/tests/event-fire-values.html` (20/20 subtests)
 - `event-state/tests/event-state-parsing.html` (67/67 subtests)
-- `wpt_internal/event-state/edge-cases.html`
+- `wpt_internal/event-state/event-state-parsing.html`
 - `wpt_internal/event-state/event-fire-processing.html`
-- `wpt_internal/event-state/event-fire-events.html`
+- `wpt_internal/event-state/event-fire-actions.html`
+- `wpt_internal/event-state/event-fire-documents.html`
 - `wpt_internal/event-state/event-fire-limits.html`
+- `wpt_internal/event-state/event-fire-input.html`
+- `wpt_internal/event-state/event-fire-values.html`
+- `wpt_internal/event-state/edge-cases.html`
 - `wpt_internal/event-state/event-fire-escaped-names.html`
 - `wpt_internal/event-state/event-fire-dispatch.html`
-- `wpt_internal/event-state/event-fire-path.html`
-- `wpt_internal/event-state/event-fire-input.html`
-- `wpt_internal/event-state/event-fire-actions.html`
-- `wpt_internal/event-state/event-fire-values.html`
-- `wpt_internal/event-state/event-fire-documents.html`
+- `wpt_internal/event-state/event-fire-events.html`
 - `wpt_internal/event-state/event-fire-descendants.html`
-- `wpt_internal/event-state/event-state-parsing.html`
+- `wpt_internal/event-state/event-fire-path.html`
 
 </details>
 
@@ -1902,7 +1902,7 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Pending**
 
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed; it runs on a PC that's also in use, so single stories are noisy.
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
