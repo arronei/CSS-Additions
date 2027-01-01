@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 244/244 proposal tests; web_tests: All 24 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 567 tests ran as expected, 1 didn't: Unsteady: external/wpt/css/cssom-view/cssom-geometryutils-connected-callback.html. | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Passed: All 568 tests ran as expected (566 passed, 2 didn't). | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: All 544 tests ran as expected. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
