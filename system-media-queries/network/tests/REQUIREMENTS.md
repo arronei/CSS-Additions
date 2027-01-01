@@ -5,10 +5,20 @@ with the subtests that check it, and the requirements of delayed change delivery
 [Privacy Protections for Media Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/)
 that `connection` uses. Rows marked "Derived" follow from Media Queries, CSSOM, or CSS Syntax.
 
-How it's checked: **automated** (testharness.js), or **manual** (a person changes the network, with a `*-manual.html`
-page or the [native demo](../demo/), and script checks what follows where it can).
+How it's checked:
 
-Summary: 46 requirements. **18 covered**, **3 partly**, **21 manual**, **no gaps**, **3 untestable**, **1 n/a**.
+- **automated** (testharness.js)
+- **manual** (a person changes the network, with a `*-manual.html` page or the [native demo](../demo/), and script
+  checks what follows where it can)
+
+Summary: 46 requirements.
+
+- **18 covered**
+- **3 partly**
+- **21 manual**
+- **no gaps**
+- **3 untestable**
+- **1 n/a**
 
 Before this work the tests had 30 subtests in 1 file and a manual page without checks. Now there are 65 subtests in 4 files
 and 2 manual pages. In a stock browser none of them passes, before and after, so [baseline-passes.json](baseline-passes.json)
@@ -32,7 +42,7 @@ proves that the feature is known.
 | NET-10 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | `offline` is false in a boolean context, so `(network)` means online. | network.html: "(network) is false only when the value is offline"; native demo "(network) means online" | automated + manual | partly: as the row above, `(network)` is only seen true by automation; the native demo runs the check again offline |
 | NET-11 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | The value is `navigator.onLine`'s in every document: cross-origin frames, nested frames, sandboxed frames, about:blank. | frames.html: the four "network matches navigator.onLine in …" subtests, "both features work in an about:blank frame" | automated | covered |
 | NET-12 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | …and documents without script, in `matchMedia()` and in style rules. | network.html: "network matches navigator.onLine in a document without script"; frames.html: "the style rules of a document without script use both features" | automated | covered |
-| NET-13 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | The value changes when `navigator.onLine` changes. HTML queues a task to fire `online` or `offline` at that moment, "so the new value is already in place when the event is fired". | network-change-manual.html; native demo "The page changes the moment it goes offline, and back" | manual | manual: only a person or a developer tool can change the network. In three documents, script compares `network`, and the style rules, with `navigator.onLine` in the same task: at each event, at each change, and ten times a second. A change before the event is right, and so is one after it |
+| NET-13 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | The value changes when `navigator.onLine` changes. HTML queues a task to fire `online` or `offline` at that moment, "so the new value is already in place when the event is fired". | network-change-manual.html; native demo "The page changes the moment it goes offline, and back" | manual | manual: only a person or a developer tool can change the network.<br><br>In three documents, script compares `network`, and the style rules, with `navigator.onLine` in the same task: at each event, at each change, and ten times a second. A change before the event is right, and so is one after it |
 | NET-14 | [#network-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature) | "…and never at another time": an event that script fires doesn't change it. | contexts.html: "online and offline events that script fires do not change network"; network-change-manual.html (it always agrees with `navigator.onLine`) | automated + manual | covered |
 | NET-15 | [#privacy-network](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#privacy-network) | No delayed change delivery and no reduced exposure for `network`. | network-change-manual.html (the new value is there with `navigator.onLine`'s); use a private window for the second part | manual | manual |
 | NET-16 | [#connection-feature](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#connection-feature) | `connection` takes `unmetered` and `metered`. | network.html: "(connection: unmetered) is known", "(connection: metered) is known" | automated | covered |
@@ -49,7 +59,7 @@ proves that the feature is known.
 | NET-27 | [#connection-changes](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#connection-changes) | Delayed change delivery: a page starts with the actual value, also when the user navigates or reloads it. That isn't a delivery, "so the minimum interval doesn't apply to the first change after it". | native demo "A network that the operating system treats as metered gives “metered”" (it says to reload); connection-change-manual.html, step 1 (its change comes within 10 minutes of loading) | manual | manual |
 | NET-28 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A hidden page gets no change. | connection-change-manual.html, step 1 | manual | manual, checked by script in five documents |
 | NET-29 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | When it becomes visible, all of its documents get the change in the task that fires `visibilitychange`. | connection-change-manual.html, step 1 | manual | manual, checked by script in five documents. Script can hardly tell a value that a timer with no delay brings, just after the task, from one that comes in it, so that mistake isn't found |
-| NET-30 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A visible page gets a change after a random delay between zero and the maximum delay, 60 seconds, chosen "independently for this page and this change". | connection-change-manual.html, step 2 and its windows; native demo "A page that is open gets a change late, and its frames at the same moment" | manual | manual: script measures the delay of the page, and of two other windows. It fails a delay of the page over 65 seconds, two pairs of windows, one after the other, that share a delay or a moment (within 0.45 seconds; chance: once in about 1,100 tests), and delays that are all short, such as three under 4.8 seconds (once in 2,000). Pass needs the windows, unless the browser can't open them or keep them visible. That the delay is uniform would need hundreds of changes: not checked |
+| NET-30 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A visible page gets a change after a random delay between zero and the maximum delay, 60 seconds, chosen "independently for this page and this change". | connection-change-manual.html, step 2 and its windows; native demo "A page that is open gets a change late, and its frames at the same moment" | manual | manual: script measures the delay of the page, and of two other windows.<br><br>It fails a delay of the page over 65 seconds, two pairs of windows, one after the other, that share a delay or a moment (within 0.45 seconds; chance: once in about 1,100 tests), and delays that are all short, such as three under 4.8 seconds (once in 2,000).<br><br>Pass needs the windows, unless the browser can't open them or keep them visible. That the delay is uniform would need hundreds of changes: not checked |
 | NET-31 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | At least the minimum interval, 10 minutes, passes between two values delivered to a page. | connection-change-manual.html, step 2 | manual | manual, measured by script in five documents |
 | NET-32 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | Restored from the back/forward cache, a page gets the change as it becomes visible. | connection-change-manual.html, optional variant of step 1 | manual | manual |
 | NET-38 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A delivery restyles all documents of the page and fires `change` events at the affected `MediaQueryList` objects. | connection-change-manual.html, both steps | manual | manual: script waits for a `change` event, and reads a style rule, in each of five documents for each delivery |
@@ -58,7 +68,7 @@ proves that the feature is known.
 | NET-41 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | Delivering a value cancels a pending delivery, so an old one can't bring a second change within the minimum interval. | connection-change-manual.html, the second optional variant of step 1 | manual | manual: script fails a change within the interval |
 | NET-42 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A pending delivery isn't restarted by another change: "If a delivery to the page is already pending, stop." | — | — | untestable: a restarted delay differs from a delay that isn't only in how likely each length is, and a correct browser can also deliver late when the value was back for a moment |
 | NET-43 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | All documents of a page, whatever their origins, get a change in the same rendering update. | connection-change-manual.html, step 1 and step 2; native demo "A page that is open gets a change late, and its frames at the same moment" | manual | manual: script compares the page and its four cross-origin frames, and fails two that are more than 1 second apart. A smaller difference isn't found, because a frame in another process can report a moment later |
-| NET-44 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A document created later, such as in a new frame, "uses the delivered value that its page has then, not the actual value". | connection-change-manual.html, both steps | manual | manual: about once a second, script adds a frame, reads its value, and removes it: by turns `about:blank`, `srcdoc` with the page's origin, and sandboxed. It fails one that differs from the page. It can't find a frame that has the change less than a second before the page, or a leak while the browser stops the timers of a hidden page. Automated tests can't see this, because without a change every value is the same |
+| NET-44 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A document created later, such as in a new frame, "uses the delivered value that its page has then, not the actual value". | connection-change-manual.html, both steps | manual | manual: about once a second, script adds a frame, reads its value, and removes it: by turns `about:blank`, `srcdoc` with the page's origin, and sandboxed.<br><br>It fails one that differs from the page.<br><br>It can't find a frame that has the change less than a second before the page, or a leak while the browser stops the timers of a hidden page.<br><br>Automated tests can't see this, because without a change every value is the same |
 | NET-45 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A page that another page's script opens starts with that page's delivered value, and not with the actual one. It then gets the change after a delay of its own, without waiting for the minimum interval. | connection-change-manual.html, the windows of step 2 | manual | manual: script reads the window's first document as soon as it opens, and the value again when it has loaded |
 | NET-46 | [privacy: #delivery-definitions](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions) | A page that is navigated or reloaded by script, or by `<meta http-equiv=refresh>`, keeps its delivered value, a pending delivery, and the time of the last one. | connection-change-manual.html, the windows of step 2 | manual | manual: each window reloads itself once while it waits. Script fails the browser if every window has the change after that. Only the value and only `location.reload()` are checked |
 | NET-33 | [#connection-reduced-exposure](https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#connection-reduced-exposure) | Under user control: the user can stop exposing the feature, and it is then `unmetered`. | native demo "The browser has a setting that stops exposing the feature"; connection-change-manual.html, optional last step | manual | manual: a setting of the user agent |
@@ -74,7 +84,7 @@ No subtest was renamed, and no assertion of a subtest was removed or loosened. O
 | File or subtest | Old | New | Why |
 | --- | --- | --- | --- |
 | network.html, a comment | "The spec doesn't make unmetered false in a boolean context, so by the rules of Media Queries 4 both values are true." | The spec's sentence: "This value evaluates to false in a boolean context, so (connection) means metered." | The comment contradicted the spec (#connection-feature) and the code under it, which already expected false. The subtests are unchanged. |
-| network-change-manual.html | Logged events and changes of one document, with no buttons and no check of whether the browser knows the feature. | The same steps. The condition for passing follows the current spec: `network` agrees with `navigator.onLine` whenever both are read, and may change before the event. Script now checks that in three documents, and Pass and Fail are disabled in a browser without the feature. Pass is enabled after both events and no difference. | A person could judge the page in a browser where the log can't be right. The old condition, that each change follows an event, would fail a correct browser: "it changes when that changes", and the event comes after (#network-feature). Approved by the spec's editor, 2026-12-23. |
+| network-change-manual.html | Logged events and changes of one document, with no buttons and no check of whether the browser knows the feature. | The same steps. The condition for passing follows the current spec: `network` agrees with `navigator.onLine` whenever both are read, and may change before the event.<br><br>Script now checks that in three documents, and Pass and Fail are disabled in a browser without the feature. Pass is enabled after both events and no difference. | A person could judge the page in a browser where the log can't be right.<br><br>The old condition, that each change follows an event, would fail a correct browser: "it changes when that changes", and the event comes after (#network-feature). Approved by the spec's editor, 2026-12-23. |
 | connection-change-manual.html | Expected each of the five documents to get the change at its own random moment, and failed four that got it within 1 second of each other. | The page and its four frames must get it together, new frames must have the page's value, and two more windows show that each page has a random delay of its own. Every other check is as it was. | The spec changed: "Choose a delay uniformly at random between zero and the maximum delay, independently for this page and this change", and a page is "a top-level traversable, with the documents in it and in its frames, whatever their origins" (Privacy Protections, #delivery-definitions). Approved by the spec's editor, 2026-12-24. |
 
 ## Polyfill expected failures
@@ -85,7 +95,7 @@ new and lists them. The numbers are the differences in the [polyfill README](../
 | Subtests | Label | Why |
 | --- | --- | --- |
 | frames.html: the eight subtests with a cross-origin or opaque-origin frame | limit of script | A script can't change `matchMedia()` or style sheets in a frame of another origin (4). |
-| Every other subtest (57) | polyfill gap | The polyfill rewrites `@media` rules of the page only. It doesn't replace `matchMedia()`, which these subtests read, at least to prove that the feature is known, and it doesn't handle media attributes, `@import`, sheets added without a call to `update()`, or same-origin frames (3). |
+| Every other subtest (57) | polyfill gap | The polyfill rewrites `@media` rules of the page only.<br><br>It doesn't replace `matchMedia()`, which these subtests read, at least to prove that the feature is known, and it doesn't handle media attributes, `@import`, sheets added without a call to `update()`, or same-origin frames (3). |
 
 ## Mutation check
 
@@ -109,12 +119,17 @@ developer protocol. It enables Pass for the model, also when the change comes be
 value stays as it was at load, comes 500 milliseconds late, has no `change` event, or doesn't reach the style rules.
 
 connection-change-manual.html ran with a scaled model of delayed change delivery, and so did the pages of the other
-features that share its script. The scaled model has one delay for a page and its frames, and one for each window, with
-a maximum delay of 6 seconds and a minimum interval of 20 seconds. The correct model enables Pass: 100 runs, 20 more
-with windows that cover the page, as on a phone, and 20 of the optional round had no failure. It isn't failed either
-when the browser opens no window, when a window is closed or hidden, or when the tester makes a mistake (hides the page,
-forgets the button, changes the setting too early or too late): the page says what to do. These wrong ones don't enable
-Pass:
+features that share its script.
+
+The scaled model has one delay for a page and its frames, and one for each window, with a maximum delay of 6 seconds
+and a minimum interval of 20 seconds.
+
+The correct model enables Pass: 100 runs, 20 more with windows that cover the page, as on a phone, and 20 of the
+optional round had no failure.
+
+It isn't failed either when the browser opens no window, when a window is closed or hidden, or when the tester makes a
+mistake (hides the page, forgets the button, changes the setting too early or too late): the page says what to do.
+These wrong ones don't enable Pass:
 
 - documents: a delay for each of them, frames, one frame, or the page a quarter of the delay late, no delivery in
   frames, and the rule before the spec changed;
@@ -129,10 +144,11 @@ Pass:
 
 By a simulation of the limits, a correct browser is failed by chance once in 500 tests or less.
 
-A browser with one timer for all windows that wait was failed in 8 of 10 runs. It passes when the timer ends before the
-second window opens, which is likelier with these short times than with the real ones. One that delivers in a timer with
-no delay after the page is shown passes, as the table says, and so does one where the change after the optional round
-has no random delay, which the page shows for the tester to judge.
+A browser with one timer for all windows that wait was failed in 8 of 10 runs. It passes when the timer ends before
+the second window opens, which is likelier with these short times than with the real ones.
+
+One that delivers in a timer with no delay after the page is shown passes, as the table says, and so does one where
+the change after the optional round has no random delay, which the page shows for the tester to judge.
 
 ## Ambiguities and possible problems in the spec
 

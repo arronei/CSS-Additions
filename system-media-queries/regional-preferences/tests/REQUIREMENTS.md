@@ -4,12 +4,21 @@ Every testable requirement in the [Regional Preference Media Queries spec](https
 with the subtests that check it. Rows marked "Derived" follow from Media Queries or CSS syntax rather than from a
 sentence of this spec.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver (BiDi)** (a runner that can emulate a locale
-through WebDriver BiDi), **manual** (a person, with [regional-preferences-manual.html](regional-preferences-manual.html)
-or the [native demo](../demo/)).
+How it's checked:
 
-Summary: 38 requirements. **32 covered**, **1 partly**, **2 manual**,
-**no gaps**, **3 untestable**.
+- **automated** (testharness.js, no input)
+- **testdriver (BiDi)** (a runner that can emulate a locale through WebDriver BiDi)
+- **manual** (a person, with [regional-preferences-manual.html](regional-preferences-manual.html) or the [native
+  demo](../demo/))
+
+Summary: 38 requirements.
+
+- **32 covered**
+- **1 partly**
+- **2 manual**
+- **no gaps**
+- **3 untestable**
+
 12 of the covered ones need a runner that can emulate a locale, as this repository's can, or the manual page: their
 status says so.
 
@@ -17,14 +26,20 @@ Before this work there was one file with 66 subtests, and no manual page, demo o
 requirement list. Now there are 120 subtests in five files, and a manual page that enables Pass only after its script
 has seen the whole sequence.
 
-**What a run can't show.** Except in regional-preferences-emulated-locale.html, the tests work out what they expect from the
-runner's own locale, so they pass in any language, but one locale shows little. Where Intl and the `Accept-Language` header
-have the same locale, as on most test machines, those files can't tell which of the two a browser uses, and a browser that
-always says what "en-US" gives passes them on an en-US machine. regional-preferences-emulated-locale.html emulates other
-locales, and tells the two apart with an `hc` keyword, which only Intl's locale keeps. It needs a runner with
-`test_driver.bidi.emulation.set_locale_override`, as this repository's has; in others its 23 subtests end as
-PRECONDITION_FAILED. **Without that command, run the tests under a second locale, and run the manual page.** To tell the two
-locales apart there, set the browser's own language to one language and its preferred language for pages to another.
+**What a run can't show.** Except in regional-preferences-emulated-locale.html, the tests work out what they expect
+from the runner's own locale, so they pass in any language, but one locale shows little.
+
+Where Intl and the `Accept-Language` header have the same locale, as on most test machines, those files can't tell
+which of the two a browser uses, and a browser that always says what "en-US" gives passes them on an en-US machine.
+regional-preferences-emulated-locale.html emulates other locales, and tells the two apart with an `hc` keyword, which
+only Intl's locale keeps.
+
+It needs a runner with `test_driver.bidi.emulation.set_locale_override`, as this repository's has; in others its 23
+subtests end as PRECONDITION_FAILED. **Without that command, run the tests under a second locale, and run the manual
+page.**
+
+To tell the two locales apart there, set the browser's own language to one language and its preferred language for
+pages to another.
 
 **What the tests assume.** `navigator.languages` stands in for the `Accept-Language` header, because HTML says that user agents
 should use the same list for both. That is a "should", so a browser may send another header.
@@ -85,7 +100,7 @@ The names of files are in this folder; subtest names are quoted exactly, with "â
 | --- | --- | --- |
 | regional-preferences.html: "values outside the closed lists are unknown" | added precondition | It passed in a browser without the features. It now first checks that a listed value of each feature it names is known. Its four assertions are unchanged. |
 | regional-preferences.html: `expected()`, which "the features follow Intl's default locale" and "in a document without script, the features follow the first Accept-Language tag" use | corrected, **approved by the spec's editor on 2026-12-23** | The regular expression in `keyword()` skipped only parts of three to eight characters, so it missed `ms` in `en-US-u-hc-h23-ms-metric`. It now skips parts of two to eight. |
-| regional-preferences.html: "the features follow Intl's default locale" | corrected, **approved by the spec's editor on 2026-12-23** | It no longer checks `hour-cycle`, which it took from the locale alone. "`cycle` [is] the hour cycle that Intl.DateTimeFormat uses to format an hour" (#hour-cycle), which can be the operating system's clock. "hour-cycle agrees with Intl.DateTimeFormat without a locale", before it, checks that. |
+| regional-preferences.html: "the features follow Intl's default locale" | corrected, **approved by the spec's editor on 2026-12-23** | It no longer checks `hour-cycle`, which it took from the locale alone.<br><br>"`cycle` [is] the hour cycle that Intl.DateTimeFormat uses to format an hour" (#hour-cycle), which can be the operating system's clock.<br><br>"hour-cycle agrees with Intl.DateTimeFormat without a locale", before it, checks that. |
 
 ### Proposed change, not made
 
@@ -105,15 +120,17 @@ All 120 subtests fail with the polyfill, and are listed in
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| Every subtest not in the next row (116) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which every subtest uses, at least to prove that the features are there. A script could replace it, rewrite other media queries, and reach same-origin frames, with or without script. |
+| Every subtest not in the next row (116) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document.<br><br>It doesn't replace `matchMedia()`, which every subtest uses, at least to prove that the features are there.<br><br>A script could replace it, rewrite other media queries, and reach same-origin frames, with or without script. |
 | regional-preferences-locale.html: the subtests with a cross-origin, a sandboxed, and a nested frame; regional-preferences-emulated-locale.html: the subtest with a cross-origin frame (4) | limit of script | A page's script can't reach into a frame of another origin. (Such a frame can load the polyfill itself; these don't.) |
 
 ## Mutation check
 
 The polyfill fails every subtest, so the tests were checked with a script that models a native implementation in every
-frame. All 120 subtests pass on it with this repository's runner, which can emulate a locale. These copies each have one
-plausible mistake, and each fails at least one subtest there, on a machine whose own locale is en-US. Without locale
-emulation, those that only regional-preferences-emulated-locale.html catches show only under other locales.
+frame. All 120 subtests pass on it with this repository's runner, which can emulate a locale.
+
+These copies each have one plausible mistake, and each fails at least one subtest there, on a machine whose own locale
+is en-US. Without locale emulation, those that only regional-preferences-emulated-locale.html catches show only under
+other locales.
 
 | Mistake | Caught by |
 | --- | --- |
@@ -149,11 +166,14 @@ The next ones were run before the last 13 subtests were added:
 | Case-sensitive keywords | five subtests |
 | Ignores the `media` attribute of `source` | "the features in the media attribute of source" |
 
-The manual page was run on the model with the languages changed from outside. It enables Pass at the end, and not on copies
-with live values, or with units and a first day of the week that Intl doesn't show. Before the last changes to it, it also
-didn't on copies that always give en-US, use Intl's locale without script, use `Accept-Language` with script (it asks whether
-the window is private), or take 1 as Sunday. It can't tell a copy without `uksystem`, or with Fahrenheit wherever the units
-are US ones, because the languages it suggests don't show it.
+The manual page was run on the model with the languages changed from outside. It enables Pass at the end, and not on
+copies with live values, or with units and a first day of the week that Intl doesn't show.
+
+Before the last changes to it, it also didn't on copies that always give en-US, use Intl's locale without script, use
+`Accept-Language` with script (it asks whether the window is private), or take 1 as Sunday.
+
+It can't tell a copy without `uksystem`, or with Fahrenheit wherever the units are US ones, because the languages it
+suggests don't show it.
 
 ## Ambiguities and possible problems in the spec
 

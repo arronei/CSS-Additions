@@ -9,10 +9,20 @@ protected evaluation itself use `screen-capture` too, and are in [that proposal'
 are painted, and everything that must not change. Rows here that say "covered there" mean
 [its requirements](../../privacy-protections/tests/REQUIREMENTS.md), and nothing is checked twice.
 
-How it's checked: **automated** (testharness.js, and one reftest), or **manual** (a person with a browser, with
-[screen-capture-manual.https.html](screen-capture-manual.https.html) or the [native demo](../demo/), and script checks what it can).
+How it's checked:
 
-Summary: 39 requirements. **22 covered**, **0 partly**, **13 manual**, **no gaps**, **2 untestable**, **2 n/a**.
+- **automated** (testharness.js, and one reftest)
+- **manual** (a person with a browser, with [screen-capture-manual.https.html](screen-capture-manual.https.html) or
+  the [native demo](../demo/), and script checks what it can)
+
+Summary: 39 requirements.
+
+- **22 covered**
+- **0 partly**
+- **13 manual**
+- **no gaps**
+- **2 untestable**
+- **2 n/a**
 
 Before this work the tests had 19 subtests in 2 files, and a manual page without checks. Now there are 53 subtests in 7 files and 1 manual page. In a stock
 browser none of them passes (2 did before), so [baseline-passes.json](baseline-passes.json) is empty.
@@ -77,7 +87,7 @@ No subtest was renamed, and no assertion was removed or loosened. One subtest ca
 | screen-capture.html "style sheets whose media query uses screen-capture are fetched whether or not it matches" | added precondition | Both sheets are fetched. | The same. | The same: browsers also fetch a sheet whose query is unknown. |
 | screen-capture-display-media.https.html, its only subtest | added precondition | It began with `getDisplayMedia()`, and a stock browser timed out. | First proves that the feature is known. | It now ends in a clear failure without the feature. Its assertions are unchanged. |
 | screen-capture-display-media.https.html, its only subtest | changed, approved by the project owner (2026-12-24) | Where the runner doesn't accept `getDisplayMedia()`, it waited until the file timed out. | After 5 seconds without an answer it ends with `assert_implements_optional()`, so with PRECONDITION_FAILED. | A timeout says nothing about the browser, and looks like a failure. |
-| screen-capture-manual.html | changed (manual page) | Steps, a log, and conditions to compare by eye, with no buttons and no check of whether the browser knows the feature. | [screen-capture-manual.https.html](screen-capture-manual.https.html): eleven tests, each with its own Pass and Fail, because not every tester has the devices for all. The tester types codes that only the right painted style shows, in three documents. Pass is disabled until all are right and script saw nothing change. | A person could judge it in a browser without the feature. `.https.` because `getDisplayMedia()` needs a secure context, which WPT gives only to files with that name. |
+| screen-capture-manual.html | changed (manual page) | Steps, a log, and conditions to compare by eye, with no buttons and no check of whether the browser knows the feature. | [screen-capture-manual.https.html](screen-capture-manual.https.html): eleven tests, each with its own Pass and Fail, because not every tester has the devices for all.<br><br>The tester types codes that only the right painted style shows, in three documents. Pass is disabled until all are right and script saw nothing change. | A person could judge it in a browser without the feature. `.https.` because `getDisplayMedia()` needs a secure context, which WPT gives only to files with that name. |
 
 Where each condition of the old manual page is now, in screen-capture-manual.https.html:
 
@@ -135,10 +145,15 @@ Each mutant was caught.
 | `change` events fire though `matches` stays false | display-media.https.html |
 | Everything follows the capture, as for an ordinary media feature | display-media.https.html; painted.https.html "the actual value of a captured document …" |
 
-The manual page was checked with a script that types what each model paints. The correct model enables Pass in all eleven tests. For test 1, Pass stays disabled in a
-browser without the feature, and for models that never paint, paint 400 milliseconds late, paint only the top-level document, leave out documents without script, let `matchMedia()`, computed style, or
-both follow the capture, fire `change` events, request the image of a painted rule, or stop painting while another tab is in front. For tests 9 and 10 it stays disabled in a browser that has no way to
-turn the feature off.
+The manual page was checked with a script that types what each model paints. The correct model enables Pass in all
+eleven tests.
+
+For test 1, Pass stays disabled in a browser without the feature, and for models that never paint, paint 400
+milliseconds late, paint only the top-level document, leave out documents without script, let `matchMedia()`, computed
+style, or both follow the capture, fire `change` events, request the image of a painted rule, or stop painting while
+another tab is in front.
+
+For tests 9 and 10 it stays disabled in a browser that has no way to turn the feature off.
 
 ## Ambiguities and possible problems in the spec
 
