@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 358/358 proposal tests; web_tests: All 41 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Passed: 5418 tests ran as expected (5343 passed, 75 didn't), 3 didn't: 1 of them also fail without the feature. 1 is flaky in Chromium with or without the patch. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 5373 tests ran as expected, 7 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html, external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html, external/wpt/css/css-break/oof-in-self-collapsing-block-001.html, external/wpt/css/css-break/fieldset-009.html. New failures: external/wpt/css/css-pseudo/text-selection.html | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Not passed: 5373 tests ran as expected, 7 didn't: 1 of them also fail without the feature. 1 is flaky in Chromium with or without the patch. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html, external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html, external/wpt/css/css-break/oof-in-self-collapsing-block-001.html, external/wpt/css/css-break/fieldset-009.html. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 

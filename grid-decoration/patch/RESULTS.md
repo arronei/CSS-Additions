@@ -6101,26 +6101,16 @@ Ran 2026-12-31 23:52 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Regressions
 
-**Not passed**: 5373 tests ran as expected, 7 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html, external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html, external/wpt/css/css-break/oof-in-self-collapsing-block-001.html, external/wpt/css/css-break/fieldset-009.html. New failures: external/wpt/css/css-pseudo/text-selection.html
+**Not passed**: 5373 tests ran as expected, 7 didn't: 1 of them also fail without the feature. 1 is flaky in Chromium with or without the patch. Unsteady: external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html, external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html, external/wpt/css/css-break/oof-in-self-collapsing-block-001.html, external/wpt/css/css-break/fieldset-009.html.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
 Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-5391 tests: 5298 passed, 11 skipped, 1 unexpected pass, 75 expected failures, 1 known failure, 4 unsteady, 1 failed.
+5391 tests: 5298 passed, 11 skipped, 1 unexpected pass, 75 expected failures, 1 known failure, 1 flaky in Chromium, 4 unsteady.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/css/css-pseudo/text-selection.html`: **failed** (FAIL FAIL FAIL FAIL). Failed every time with this patch, and only some of the time with every proposal feature turned off. It still counts against this patch.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Selection ending in ::before
-    assert_equals: toString expected &quot;hello&quot; but got &quot;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
 - `external/wpt/css/css-break/grid/grid-lanes/row-fragmented-baselines-001.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again (TIMEOUT PASS). Not yet compared with the feature off.
 - `external/wpt/css/css-break/oof-in-self-collapsing-block-001.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again (TIMEOUT PASS). Not yet compared with the feature off.
 - `external/wpt/css/css-pseudo/marker-text-combine-upright-dynamic.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
@@ -6132,6 +6122,16 @@ Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   </details>
 - `external/wpt/css/css-break/fieldset-009.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again (TIMEOUT PASS). Not yet compared with the feature off.
+- `external/wpt/css/css-pseudo/text-selection.html`: **flaky in Chromium** (FAIL FAIL FAIL FAIL). Fails now and then with or without this patch: 52 of 100 runs with the feature on, 60 of 100 with it off, 71 of 100 in plain Chromium. Checked December 31, 2026.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Selection ending in ::before
+    assert_equals: toString expected &quot;hello&quot; but got &quot;&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
 - `external/wpt/css/compositing/mix-blend-mode/mix-blend-mode-filter.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
