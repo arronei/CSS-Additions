@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/selection`.
 
-Ran 2026-12-31 02:55 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 05:52 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 54 tests: 53 passed, 1 skipped.
 
@@ -44,33 +44,33 @@ Ran 2026-12-31 02:55 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `selection/tests/selection-skip-script.html` (7/7 subtests)
 - `selection/tests/selection-unaffected.html` (6/6 subtests)
 - `selection/tests/selection-user-select.html` (7/7 subtests)
-- `wpt_internal/selection/selection-atomic-editing.html`
-- `wpt_internal/selection/selection-documents.html`
-- `wpt_internal/selection/selection-highlight-image.html`
 - `wpt_internal/selection/selection-atomic-words.html`
-- `wpt_internal/selection/selection-atomic-typing.html`
-- `wpt_internal/selection/selection-clipboard.https.html`
-- `wpt_internal/selection/selection-skip-keyboard.html`
-- `wpt_internal/selection/selection-skip-script.html`
-- `wpt_internal/selection/selection-shadow.html`
-- `wpt_internal/selection/selection-highlight-skip-anchored.html`
-- `wpt_internal/selection/selection-atomic-pointer.html`
-- `wpt_internal/selection/selection-skip-pointer-ends.html`
-- `wpt_internal/selection/edge-cases.html`
 - `wpt_internal/selection/selection-select-all.html`
-- `wpt_internal/selection/selection-atomic-geometry.html`
-- `wpt_internal/selection/selection-parsing.html`
-- `wpt_internal/selection/selection-user-select.html`
-- `wpt_internal/selection/selection-atomic-script.html`
 - `wpt_internal/selection/selection-highlight-skip.html`
-- `wpt_internal/selection/selection-unaffected.html`
-- `wpt_internal/selection/selection-skip-pointer.html`
+- `wpt_internal/selection/selection-documents.html`
 - `wpt_internal/selection/selection-atomic-keyboard.html`
-- `wpt_internal/selection/selection-animation.html`
+- `wpt_internal/selection/selection-user-select.html`
+- `wpt_internal/selection/selection-shadow.html`
+- `wpt_internal/selection/selection-skip-script.html`
+- `wpt_internal/selection/selection-atomic-script.html`
+- `wpt_internal/selection/selection-skip-pointer.html`
+- `wpt_internal/selection/selection-atomic-geometry.html`
 - `wpt_internal/selection/selection-find.tentative.html`
-- `wpt_internal/selection/selection-skip-editing.html`
 - `wpt_internal/selection/selection-holds-script.html`
+- `wpt_internal/selection/selection-atomic-editing.html`
+- `wpt_internal/selection/selection-atomic-typing.html`
+- `wpt_internal/selection/selection-skip-editing.html`
+- `wpt_internal/selection/edge-cases.html`
 - `wpt_internal/selection/selection-highlight-atomic.html`
+- `wpt_internal/selection/selection-atomic-pointer.html`
+- `wpt_internal/selection/selection-skip-keyboard.html`
+- `wpt_internal/selection/selection-skip-pointer-ends.html`
+- `wpt_internal/selection/selection-unaffected.html`
+- `wpt_internal/selection/selection-highlight-skip-anchored.html`
+- `wpt_internal/selection/selection-clipboard.https.html`
+- `wpt_internal/selection/selection-highlight-image.html`
+- `wpt_internal/selection/selection-parsing.html`
+- `wpt_internal/selection/selection-animation.html`
 
 </details>
 
@@ -2206,7 +2206,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Pending**
 
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed; it runs on a PC that's also in use, so single stories are noisy.
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
