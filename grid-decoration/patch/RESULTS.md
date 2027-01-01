@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/grid-decoration`.
 
-Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 06:03 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 82 tests: 81 passed, 1 skipped.
 
@@ -58,47 +58,47 @@ Ran 2026-12-31 02:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `grid-decoration/tests/grid-decoration-tracks.html` (1/1 subtests)
 - `grid-decoration/tests/grid-decoration-unaffected.html` (15/15 subtests)
 - `grid-decoration/tests/grid-decoration-writing-modes.html` (1/1 subtests)
-- `wpt_internal/grid-decoration/grid-decoration-hosts.html`
-- `wpt_internal/grid-decoration/grid-decoration-numbers.html`
-- `wpt_internal/grid-decoration/grid-decoration-repaint.html`
-- `wpt_internal/grid-decoration/grid-decoration-writing-modes.html`
-- `wpt_internal/grid-decoration/grid-decoration-fragmentation-corners.html`
-- `wpt_internal/grid-decoration/grid-decoration-properties.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-order.html`
+- `wpt_internal/grid-decoration/grid-decoration-unaffected.html`
+- `wpt_internal/grid-decoration/grid-decoration-isolation.html`
+- `wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html`
 - `wpt_internal/grid-decoration/grid-decoration-scroll.html`
-- `wpt_internal/grid-decoration/grid-decoration-parsing.html`
-- `wpt_internal/grid-decoration/grid-decoration-subgrid.html`
-- `wpt_internal/grid-decoration/grid-decoration-layout.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-around.html`
-- `wpt_internal/grid-decoration/grid-decoration-animation.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-tracks.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-groups.html`
-- `wpt_internal/grid-decoration/grid-decoration-matching.html`
-- `wpt_internal/grid-decoration/grid-decoration-subpixel.html`
-- `wpt_internal/grid-decoration/grid-decoration-ignored-properties.html`
-- `wpt_internal/grid-decoration/grid-decoration-inset.html`
-- `wpt_internal/grid-decoration/grid-decoration-once.html`
 - `wpt_internal/grid-decoration/grid-decoration-boxes.html`
 - `wpt_internal/grid-decoration/grid-decoration-display.html`
-- `wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html`
-- `wpt_internal/grid-decoration/grid-decoration-fragmentation.html`
-- `wpt_internal/grid-decoration/grid-decoration-area-boxes.html`
-- `wpt_internal/grid-decoration/grid-decoration-collapsed.html`
-- `wpt_internal/grid-decoration/grid-decoration-changes.html`
-- `wpt_internal/grid-decoration/edge-cases.html`
+- `wpt_internal/grid-decoration/grid-decoration-inset.html`
 - `wpt_internal/grid-decoration/grid-decoration-alignment.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-atomic.html`
-- `wpt_internal/grid-decoration/grid-decoration-cascade.html`
 - `wpt_internal/grid-decoration/grid-decoration-areas.html`
-- `wpt_internal/grid-decoration/grid-decoration-paint-contents.html`
-- `wpt_internal/grid-decoration/grid-decoration-syntax.html`
-- `wpt_internal/grid-decoration/grid-decoration-cssom.html`
-- `wpt_internal/grid-decoration/grid-decoration-lanes.html`
-- `wpt_internal/grid-decoration/grid-decoration-tracks.html`
-- `wpt_internal/grid-decoration/grid-decoration-isolation.html`
-- `wpt_internal/grid-decoration/grid-decoration-gap-rules.html`
+- `wpt_internal/grid-decoration/grid-decoration-hosts.html`
+- `wpt_internal/grid-decoration/grid-decoration-ignored-properties.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-groups.html`
+- `wpt_internal/grid-decoration/grid-decoration-changes.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-order.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-around.html`
 - `wpt_internal/grid-decoration/grid-decoration-clip.html`
-- `wpt_internal/grid-decoration/grid-decoration-unaffected.html`
+- `wpt_internal/grid-decoration/grid-decoration-cssom.html`
+- `wpt_internal/grid-decoration/grid-decoration-fragmentation-corners.html`
+- `wpt_internal/grid-decoration/grid-decoration-repaint.html`
+- `wpt_internal/grid-decoration/grid-decoration-lanes.html`
+- `wpt_internal/grid-decoration/grid-decoration-subgrid.html`
+- `wpt_internal/grid-decoration/grid-decoration-fragmentation.html`
+- `wpt_internal/grid-decoration/grid-decoration-properties.html`
+- `wpt_internal/grid-decoration/grid-decoration-area-boxes.html`
+- `wpt_internal/grid-decoration/grid-decoration-writing-modes.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-contents.html`
+- `wpt_internal/grid-decoration/grid-decoration-collapsed.html`
+- `wpt_internal/grid-decoration/grid-decoration-tracks.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-atomic.html`
+- `wpt_internal/grid-decoration/grid-decoration-subpixel.html`
+- `wpt_internal/grid-decoration/grid-decoration-numbers.html`
+- `wpt_internal/grid-decoration/grid-decoration-cascade.html`
+- `wpt_internal/grid-decoration/grid-decoration-paint-tracks.html`
+- `wpt_internal/grid-decoration/grid-decoration-animation.html`
+- `wpt_internal/grid-decoration/grid-decoration-gap-rules.html`
+- `wpt_internal/grid-decoration/grid-decoration-layout.html`
+- `wpt_internal/grid-decoration/grid-decoration-syntax.html`
+- `wpt_internal/grid-decoration/grid-decoration-parsing.html`
+- `wpt_internal/grid-decoration/edge-cases.html`
+- `wpt_internal/grid-decoration/grid-decoration-once.html`
+- `wpt_internal/grid-decoration/grid-decoration-matching.html`
 
 </details>
 
