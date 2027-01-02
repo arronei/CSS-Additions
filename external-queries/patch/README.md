@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=external-queries), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2027-01-01 on Chromium 37b5b9c89f:** didn't pass works; see the results page. |
+| Status | **Latest run 2027-01-01 on Chromium 9db35b6677:** didn't pass works; see the results page. |
 | Runtime flag | `ExternalQueries` |
 
 ## Checks
@@ -23,10 +23,10 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Not passed: 599/599 proposal tests; web_tests: 27 tests ran as expected, 1 didn't: New failures: wpt_internal/external-queries/timeout-and-display.https.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 969 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 941 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Memory safety: no errors under AddressSanitizer | Passed: 970 tests ran as expected (965 passed, 5 didn't), 2 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 942 tests ran as expected (937 passed, 5 didn't), 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
+| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 

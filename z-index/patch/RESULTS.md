@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
-Ran 2027-01-01 05:52 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 22:48 UTC on Chromium [`9db35b6677`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28), on Linux, in 0.2 minutes.
 
 21 tests: 21 passed.
 
@@ -24,195 +24,64 @@ Ran 2027-01-01 05:52 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `z-index/tests/z-index-relative-paint.html` (1/1 subtests)
 - `z-index/tests/z-index-relative-parsing.html` (49/49 subtests)
 - `z-index/tests/z-index-relative-stack.html` (32/32 subtests)
-- `wpt_internal/z-index/z-index-relative-computed.html`
 - `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
-- `wpt_internal/z-index/edge-cases.html`
 - `wpt_internal/z-index/z-index-relative-extremes.html`
 - `wpt_internal/z-index/z-index-relative-applies.html`
-- `wpt_internal/z-index/z-index-relative-paint.html`
-- `wpt_internal/z-index/z-index-relative-stack.html`
 - `wpt_internal/z-index/z-index-relative-paint-clamp.html`
-- `wpt_internal/z-index/z-index-relative-parsing.html`
+- `wpt_internal/z-index/z-index-relative-stack.html`
+- `wpt_internal/z-index/z-index-relative-computed.html`
 - `wpt_internal/z-index/z-index-relative-animation.html`
+- `wpt_internal/z-index/z-index-relative-paint.html`
 - `wpt_internal/z-index/z-index-relative-interaction.html`
+- `wpt_internal/z-index/z-index-relative-parsing.html`
+- `wpt_internal/z-index/edge-cases.html`
 
 </details>
 
 ## Memory safety
 
-**Passed**: 622 tests ran as expected, 16 didn't: 15 of them also fail without the feature.
+**Passed**: 641 tests ran as expected (637 passed, 4 didn't), 1 didn't:
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
-Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 22:48 UTC on Chromium [`9db35b6677`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28), on Linux, in 3.3 minutes.
 
-638 tests: 617 passed, 1 unexpected pass, 5 expected failures, 15 known failures.
+642 tests: 637 passed, 1 unexpected pass, 4 expected failures.
 
 ### Didn't pass or didn't run
 
-- `compositing/overflow/mask-with-small-content-rect.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EC40210AF48 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-rect-to-visible.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402113BD0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/opacity-transforms.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402107808 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/layer-visibility.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB4021076D8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/layer-visibility-sublayer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402113680 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/opacity-outline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB40210ED18 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-with-transform-composited-layer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402107C98 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-with-transform-layer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402104208 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/normal-flow-hit-test.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402112F08 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/overflow-scroll-auto-switch.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402103AA8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/remove-only-this-layer-update.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB402112C00 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/parent-overflow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210EEE8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/scaled-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED402112B70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/overflow-scroll.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210C3D0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/inline-dirty-z-order-lists.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EB40210F2C8 URL: about:blank?reset-web-test</pre>
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
+  +  assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
+  +  assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
+  +Harness: the test ran to completion.</pre>
 
   </details>
 - `external/wpt/css/css-position/position-absolute-in-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
-    assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-003.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS TIMEOUT.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  [50972:15804:1229/110915.602:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  [50972:15804:1229/110916.144:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  [50972:15804:1229/110916.638:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  [50972:15804:1229/110916.733:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  [50972:15804:1229/110924.770:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw</pre>
-
-  </details>
-- `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
-    assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
-    assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
-  Harness: the test ran to completion.</pre>
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
+  +  assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
+  +Harness: the test ran to completion.</pre>
 
   </details>
 - `compositing/overflow/scaled-overflow.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -220,7 +89,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ED402103518 URL: about:blank?reset-web-test</pre>
+  - Document 0x7e9402127070 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/layers/video-layer.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -228,805 +97,705 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40211C3A0 URL: about:blank?reset-web-test</pre>
+  - Document 0x7eb40212ca40 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-position/out-of-flow-in-inline-content-intrinsic-size-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 
-<details markdown="1"><summary>617 passed</summary>
+<details markdown="1"><summary>637 passed</summary>
 
-- `compositing/overflow/composited-nested-sticky-deep.html`
-- `compositing/overflow/composited-scroller-can-be-normal-flow.html`
-- `compositing/overflow/textarea-scroll-touch.html`
-- `compositing/overflow/content-loses-scrollbars.html`
-- `compositing/overflow/fixed-element-in-isolated-composited-ancestor.html`
-- `compositing/overflow/transform-should-update-container-overflow.html`
-- `compositing/overflow/reparented-unclipped-overlay-scrollbars-with-offset-from-renderer.html`
-- `compositing/overflow/mixed-composited-nested-sticky-overflow-scroller.html`
-- `compositing/overflow/repaint-after-losing-scrollbars.html`
-- `compositing/overflow/relpos-under-abspos-border-radius.html`
-- `compositing/overflow/fractional-sized-scrolling-layer.html`
-- `compositing/overflow/overlap-testing-ancestor-scroller-high-dpi.html`
-- `compositing/overflow/clip-content-under-overflow-controls.html`
-- `compositing/overflow/tiled-mask.html`
-- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child.html`
-- `compositing/overflow/update-widget-positions-on-nested-frames-and-scrollers.html`
-- `compositing/overflow/composited-sticky-overflow-border.html`
-- `compositing/overflow/accelerated-overflow-scroll-should-not-affect-perspective.html`
-- `compositing/overflow/overflow-scroll-with-negative-offset-translucent-outline.html`
-- `compositing/overflow/border-radius-outside-bounds-of-compositing-ancestor.html`
-- `compositing/overflow/universal-accelerated-overflow-scroll.html`
-- `compositing/overflow/rotate-clip.html`
-- `compositing/overflow/overflow-with-negative-z-index-child.html`
-- `compositing/overflow/fixed-position-ancestor-clip.html`
-- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-fixed.html`
-- `compositing/overflow/overflow-scaled-descendant-overlapping.html`
-- `compositing/overflow/overflow-scroll-background-fractional-offset.html`
-- `compositing/overflow/overflow-hidden-canvas-layer.html`
-- `compositing/overflow/iframe-inside-overflow-clipping.html`
-- `compositing/overflow/non-composited-sticky-element-in-main-thread-scrolled-composited-ancestor.html`
-- `compositing/overflow/scrollbar-painting.html`
-- `compositing/overflow/composited-scroll-overlap-test.html`
-- `compositing/overflow/empty-composited-child-of-border-radius-ancestor.html`
-- `compositing/overflow/do-not-crash-use-after-free-update-widget-positions.html`
-- `compositing/overflow/rtl-overflow.html`
-- `compositing/overflow/composited-sticky-element.html`
-- `compositing/overflow/composited-sticky-element-with-non-integer-relative-position-to-container.html`
-- `compositing/overflow/theme-affects-visual-overflow.html`
-- `compositing/overflow/border-radius-on-squashed-layers.html`
-- `compositing/overflow/scroll-parent-with-non-stacking-context-composited-ancestor.html`
-- `compositing/overflow/siblings-with-border-radius-ancestor.html`
-- `compositing/overflow/rotate-then-clip.html`
-- `compositing/overflow/local-attachment-border-radius-styles-with-composited-child.html`
-- `compositing/overflow/nested-border-radius-clipping.html`
-- `compositing/overflow/overflow-clip-with-accelerated-scrolling-ancestor.html`
-- `compositing/overflow/clip-parent-reset.html`
-- `compositing/overflow/reparented-overlay-scrollbars-should-respect-ancestor-clip.html`
-- `compositing/overflow/scrolling-content-layer-should-not-be-clipped.html`
-- `compositing/overflow/scrollbar-layer-placement.html`
-- `compositing/overflow/surface-over-composited-offscreen.html`
-- `compositing/overflow/clip-rotate-opacity-fixed.html`
-- `compositing/overflow/overflow-scrollbar-gutter-layers.html`
-- `compositing/overflow/border-radius-above-composited-subframe.html`
-- `compositing/overflow/nested-frame-overflow-crash.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-reference.html`
-- `compositing/overflow/clip-parent-across-transform-boundary.html`
-- `compositing/overflow/composited-sticky-element-in-composited-ancestor-with-content-offset.html`
-- `compositing/overflow/relpos-under-abspos-overflow-hidden-opacity.html`
-- `compositing/overflow/mask-with-filter.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-path.html`
-- `compositing/overflow/clipping-ancestor-with-accelerated-scrolling-ancestor.html`
-- `compositing/overflow/scroller-with-border-radius.html`
-- `compositing/overflow/zero-size-overflow.html`
-- `compositing/overflow/remove-overflow-crash2.html`
-- `compositing/overflow/nested-render-surfaces-with-intervening-clip.html`
-- `compositing/overflow/overflow-scroll-with-local-background-and-child.html`
-- `compositing/overflow/border-radius-styles-with-composited-child.html`
-- `compositing/overflow/scrolling-content-clip-to-viewport.html`
-- `compositing/overflow/overflow-compositing-descendant.html`
-- `compositing/overflow/body-switch-composited-scrolling.html`
-- `compositing/overflow/overflow-positioning.html`
-- `compositing/overflow/clip-parent-of-non-scrolled.html`
-- `compositing/overflow/border-radius-on-grandparent-composited-grandchild.html`
-- `compositing/overflow/composited-layer-under-border-radius-under-composited-layer.html`
-- `compositing/overflow/fixed-pos-escape-clip-having-non-stacking-context-clipping-container.html`
-- `compositing/overflow/composited-scroll-with-fractional-translation.html`
-- `compositing/overflow/grandchild-composited-with-border-radius-ancestor.html`
-- `compositing/overflow/ancestor-overflow-layer-of-sticky-child-of-compositing-container.html`
-- `compositing/overflow/rotate-then-clip-effect-interleave.html`
-- `compositing/overflow/composited-nested-sticky-table.html`
-- `compositing/overflow/overflow-scroll-background-transparent-to-opaque.html`
-- `compositing/overflow/transform-in-empty-container.html`
-- `compositing/overflow/handle-non-ancestor-clip-parent.html`
-- `compositing/overflow/reparented-scrollbars-non-sc-anc.html`
-- `compositing/overflow/ancestor-overflow.html`
-- `compositing/overflow/content-gains-scrollbars.html`
-- `compositing/overflow/scrollbars-with-clipped-owner.html`
-- `compositing/overflow/do-not-repaint-if-scrolling-composited-layers.html`
-- `compositing/overflow/border-radius-on-parent-composited-grandchild.html`
-- `compositing/overflow/escape-clip-and-paint-before-clip-parent.html`
-- `compositing/overflow/overflow-scroll-with-local-image-background.html`
-- `compositing/overflow/reflected-overlay-scrollbars-should-appear-without-compositing.html`
-- `compositing/overflow/border-radius-clip-subpixel-accumulation.html`
-- `compositing/overflow/scroll-ancestor-update.html`
-- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child-positioned.html`
-- `compositing/overflow/overflow-scroll-background-opaque-to-transparent.html`
-- `compositing/overflow/escape-clip-to-scroll-sibling-should-not-crash.html`
-- `compositing/overflow/descendant-with-clip-path.html`
-- `compositing/overflow/iframe-nested-scroll-children.html`
-- `compositing/overflow/composited-sticky-element-enclosing-layers-stacking-context.html`
-- `compositing/overflow/border-radius-on-two-ancestors-composited-grandchild.html`
-- `compositing/overflow/non-composited-scroll-inside-composited-fixed-position.html`
-- `compositing/overflow/transform-should-update-absolute-clip-rects.html`
-- `compositing/overflow/border-radius-composited-subframe.html`
-- `compositing/overflow/nested-scrolling.html`
-- `compositing/overflow/resize-painting.html`
-- `compositing/overflow/do-not-crash-when-checking-frame-view-is-scrollable.html`
-- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-absolute.html`
-- `compositing/overflow/clip-descendents.html`
-- `compositing/overflow/grandchild-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-scroll-background-obscured.html`
-- `compositing/overflow/reflected-overlay-scrollbars-should-respect-ancestor-clip.html`
-- `compositing/overflow/composited-sticky-element-stacking-context.html`
-- `compositing/overflow/get-transform-from-non-box-container.html`
-- `compositing/overflow/mixed-composited-nested-sticky.html`
-- `compositing/overflow/iframe-scroll-children.html`
-- `compositing/overflow/overflow-scroll-with-local-background.html`
-- `compositing/overflow/composited-sticky-element-perspective-child-layer.html`
-- `compositing/overflow/overflow-scrollbar-layers.html`
-- `compositing/overflow/paint-neg-z-order-descendants-into-scrolling-contents-layer.html`
-- `compositing/overflow/siblings-composited-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-nested-sticky-left.html`
-- `compositing/overflow/composited-sticky-element-enclosing-layers.html`
-- `compositing/overflow/non-reparented-overlay-scrollbars.html`
-- `compositing/overflow/siblings-composited-with-border-radius-ancestor-one-clipped.html`
-- `compositing/overflow/nested-render-surfaces-with-rotation.html`
-- `compositing/overflow/scroll-neg-z-index-and-composited-child.html`
-- `compositing/overflow/composited-sticky-overflow-padding.html`
-- `compositing/overflow/clip-escaping-reverse-order-should-not-crash.html`
-- `compositing/overflow/do-not-assert-on-invisible-composited-layers.html`
-- `compositing/overflow/composited-nested-sticky-top.html`
-- `compositing/overflow/do-not-paint-outline-into-composited-scrolling-contents.html`
-- `compositing/overflow/absolute-element-in-isolated-composited-ancestor.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-path-text.html`
-- `compositing/overflow/fixed-pos-escape-clip-and-apply-noncomposited-clip.html`
-- `compositing/overflow/overflow-scroll-content-fractional-offset.html`
-- `compositing/overflow/scroll-children-do-not-paint-comp-scroll-phase.html`
-- `compositing/overflow/ancestor-with-clip-path.html`
-- `compositing/overflow/rotate-then-clip-z-order-interleave.html`
-- `compositing/overflow/fixed-element-escape-fixed-overflow-clip.html`
-- `compositing/overflow/nested-render-surfaces.html`
-- `compositing/overflow/image-load-overflow-scrollbars.html`
-- `compositing/overflow/nested-overflow-clip.html`
-- `compositing/overflow/overflow-auto-with-touch-toggle.html`
-- `compositing/overflow/nested-vertical-rl-overflow.html`
-- `external/wpt/css/css-position/position-absolute-scrollable-overflow-001.html`
-- `external/wpt/css/css-position/position-absolute-iframe-print-001.sub.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-005.html`
-- `external/wpt/css/css-position/position-absolute-fieldset.html`
-- `external/wpt/css/css-position/fixed-z-index-blend.html`
-- `external/wpt/css/css-position/inheritance.html`
-- `external/wpt/css/css-position/position-absolute-table-001.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-002.html`
-- `external/wpt/css/css-position/position-relative-root-percentage-top.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-left-absolute-child.html`
-- `external/wpt/css/css-position/hypothetical-box-scroll-parent.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-other.html`
-- `external/wpt/css/css-position/position-relative-table-tr-left.html`
-- `external/wpt/css/css-position/animations/left-interpolation.html`
-- `external/wpt/css/css-position/animations/bottom-interpolation.html`
-- `external/wpt/css/css-position/animations/position-interpolation.html`
-- `external/wpt/css/css-position/animations/right-composition.html`
-- `external/wpt/css/css-position/animations/bottom-composition.html`
-- `external/wpt/css/css-position/animations/top-interpolation.html`
-- `external/wpt/css/css-position/animations/right-interpolation.html`
-- `external/wpt/css/css-position/animations/left-composition.html`
-- `external/wpt/css/css-position/animations/top-composition.html`
-- `external/wpt/css/css-position/block-axis-constraint-changes-for-out-of-flow-box.html`
-- `external/wpt/css/css-position/position-relative-009.html`
-- `external/wpt/css/css-position/position-absolute-root-element-dynamic-height.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-table-cell.html`
-- `external/wpt/css/css-position/position-relative-004.html`
-- `external/wpt/css/css-position/position-relative-010.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-margin-top.html`
-- `external/wpt/css/css-position/position-absolute-container-dynamic.html`
-- `external/wpt/css/css-position/position-fixed-root-element-grid.html`
-- `external/wpt/css/css-position/position-absolute-replaced-no-intrinsic-size.tentative.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change.html`
-- `external/wpt/css/css-position/crashtests/top-layer-slot-adopt-crash.html`
-- `external/wpt/css/css-position/crashtests/dynamic-change-inset-svg-text-subtree.html`
-- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-002.html`
-- `external/wpt/css/css-position/crashtests/abspos-move-removes-scrollbar.html`
-- `external/wpt/css/css-position/crashtests/top-layer-slot-remove-crash.html`
-- `external/wpt/css/css-position/crashtests/sticky-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-001.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-002.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-2.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-3.html`
-- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-001.html`
-- `external/wpt/css/css-position/crashtests/position-absolute-crash-014.html`
-- `external/wpt/css/css-position/crashtests/scroll-tree-parent-construction.html`
-- `external/wpt/css/css-position/crashtests/sticky-in-transform-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/crashtests/content-visibility-abspos-continuations-crash.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-crash.html`
-- `external/wpt/css/css-position/crashtests/nested-scroll-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/crashtests/dynamic-fixed-in-nested-absolutes-crash.html`
-- `external/wpt/css/css-position/crashtests/top-layer-dialog-crash.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-delete-continuations-001.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-001.html`
-- `external/wpt/css/css-position/position-absolute-percentage-height.html`
-- `external/wpt/css/css-position/position-absolute-fit-content-auto-margin.html`
-- `external/wpt/css/css-position/sticky-dialog.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-inline.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-003.html`
-- `external/wpt/css/css-position/position-absolute-center-001.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-008.html`
-- `external/wpt/css/css-position/box-insets-top-right-bottom-left.html`
-- `external/wpt/css/css-position/position-static-001.html`
-- `external/wpt/css/css-position/position-absolute-container-dynamic-002.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-001.html`
-- `external/wpt/css/css-position/position-relative-006.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-flex.html`
-- `external/wpt/css/css-position/position-absolute-center-004.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-top.html`
-- `external/wpt/css/css-position/position-relative-002.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-010.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-margin-auto-001.html`
-- `external/wpt/css/css-position/position-absolute-with-negative-sized-imcb.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-001.html`
-- `external/wpt/css/css-position/nested-positions-crash.html`
-- `external/wpt/css/css-position/position-relative-table-td-top.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-003.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-left.html`
-- `external/wpt/css/css-position/position-fixed-dynamic-transformed-sibling.html`
-- `external/wpt/css/css-position/backdrop-inherit-rendered.html`
-- `external/wpt/css/css-position/position-relative-table-caption.html`
-- `external/wpt/css/css-position/position-absolute-large-negative-inset.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-overflow-002.html`
-- `external/wpt/css/css-position/position-absolute-center-007.html`
-- `external/wpt/css/css-position/position-relative-013.html`
-- `external/wpt/css/css-position/position-fixed-root-element-flex.html`
-- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed.html`
-- `external/wpt/css/css-position/position-relative-016.html`
-- `external/wpt/css/css-position/multicol/vrl-rtl-ltr-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vlr-rtl-rtl-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vlr-ltr-ltr-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vrl-ltr-ltr-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vrl-rtl-rtl-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vlr-ltr-rtl-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vlr-rtl-ltr-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vrl-ltr-rtl-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-ltr-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-ltr-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-rtl-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-ltr-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-rtl-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-rtl-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-ltr-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-rtl-in-multicol.tentative.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-left-absolute-child.html`
-- `external/wpt/css/css-position/position-relative-table-thead-top.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-crash.html`
-- `external/wpt/css/css-position/position-change.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-013.html`
-- `external/wpt/css/css-position/position-change-after-display-change.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-top-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-012.html`
-- `external/wpt/css/css-position/position-relative-aspect-ratio-001.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-auto-overflow.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-011.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-002.html`
-- `external/wpt/css/css-position/position-relative-float-clearance-dynamic.html`
-- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-fit-content.html`
-- `external/wpt/css/css-position/position-relative-table-thead-left.html`
-- `external/wpt/css/css-position/position-fixed-video-controls-print.html`
-- `external/wpt/css/css-position/position-relative-012.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-top.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-002.html`
-- `external/wpt/css/css-position/position-relative-aspect-ratio-002.html`
-- `external/wpt/css/css-position/backdrop-tree-abiding-slotted.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-finished.html`
-- `external/wpt/css/css-position/overlay/overlay-invalid.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-out-rendering.html`
-- `external/wpt/css/css-position/overlay/overlay-transition.html`
-- `external/wpt/css/css-position/overlay/overlay-valid.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-backdrop.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-property.html`
-- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal-in-svg-crash.html`
-- `external/wpt/css/css-position/overlay/overlay-popover-backdrop-crash.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-backdrop-entry.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-dialog.html`
-- `external/wpt/css/css-position/overlay/overlay-user-agent-rules.html`
-- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal.html`
-- `external/wpt/css/css-position/overlay/backdrop-outside-top-layer.html`
-- `external/wpt/css/css-position/overlay/overlay-computed.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-in-rendering.html`
-- `external/wpt/css/css-position/overlay/overlay-button-appearance.html`
-- `external/wpt/css/css-position/overlay/animation/overlay-interpolation.html`
-- `external/wpt/css/css-position/position-relative-table-thead-left-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-007.html`
-- `external/wpt/css/css-position/position-absolute-fit-content.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-008a.html`
-- `external/wpt/css/css-position/position-relative-table-thead-top-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-button.html`
-- `external/wpt/css/css-position/position-relative-dynamic-percentage-inset-auto-height.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-006.html`
-- `external/wpt/css/css-position/replaced-object-backdrop.html`
-- `external/wpt/css/css-position/position-relative-table-tr-top-absolute-child.html`
-- `external/wpt/css/css-position/position-relative-008.html`
-- `external/wpt/css/css-position/position-relative-014.html`
-- `external/wpt/css/css-position/position-absolute-replaced-intrinsic-size.tentative.html`
+- `external/wpt/css/css-position/parsing/right-computed.html`
+- `external/wpt/css/css-position/parsing/right-valid.html`
+- `external/wpt/css/css-position/parsing/left-valid.html`
+- `external/wpt/css/css-position/parsing/inset-computed.html`
+- `external/wpt/css/css-position/parsing/position-valid.html`
+- `external/wpt/css/css-position/parsing/position-invalid.html`
+- `external/wpt/css/css-position/parsing/position-computed.html`
+- `external/wpt/css/css-position/parsing/top-valid.html`
+- `external/wpt/css/css-position/parsing/z-index-valid.html`
 - `external/wpt/css/css-position/parsing/bottom-invalid.html`
 - `external/wpt/css/css-position/parsing/z-index-positioned-computed.html`
-- `external/wpt/css/css-position/parsing/inset-valid.html`
 - `external/wpt/css/css-position/parsing/z-index-invalid.html`
-- `external/wpt/css/css-position/parsing/position-valid.html`
-- `external/wpt/css/css-position/parsing/right-valid.html`
-- `external/wpt/css/css-position/parsing/left-invalid.html`
-- `external/wpt/css/css-position/parsing/left-valid.html`
-- `external/wpt/css/css-position/parsing/position-invalid.html`
-- `external/wpt/css/css-position/parsing/top-computed.html`
-- `external/wpt/css/css-position/parsing/bottom-valid.html`
-- `external/wpt/css/css-position/parsing/z-index-valid.html`
-- `external/wpt/css/css-position/parsing/inset-invalid.html`
-- `external/wpt/css/css-position/parsing/right-computed.html`
-- `external/wpt/css/css-position/parsing/top-valid.html`
-- `external/wpt/css/css-position/parsing/top-invalid.html`
 - `external/wpt/css/css-position/parsing/right-invalid.html`
+- `external/wpt/css/css-position/parsing/z-index-computed.html`
+- `external/wpt/css/css-position/parsing/top-invalid.html`
+- `external/wpt/css/css-position/parsing/top-computed.html`
+- `external/wpt/css/css-position/parsing/inset-invalid.html`
 - `external/wpt/css/css-position/parsing/bottom-computed.html`
 - `external/wpt/css/css-position/parsing/left-computed.html`
-- `external/wpt/css/css-position/parsing/inset-computed.html`
-- `external/wpt/css/css-position/parsing/position-computed.html`
-- `external/wpt/css/css-position/parsing/z-index-computed.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-004.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-002.html`
-- `external/wpt/css/css-position/z-index-blend-will-change-overlapping-layers.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-011.html`
-- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-static-position-opposite-direction.html`
-- `external/wpt/css/css-position/position-relative-empty-inline.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-001.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-009.html`
-- `external/wpt/css/css-position/position-absolute-chrome-bug-002.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-012.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-002.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-005.html`
-- `external/wpt/css/css-position/position-absolute-center-006.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-005.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/vlr-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-006.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-ltr.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-003.html`
-- `external/wpt/css/css-position/static-position/htb-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-010.html`
-- `external/wpt/css/css-position/static-position/static-position-through-absolute-in-inline-containing-block.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-left-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change-vertical-rl.html`
-- `external/wpt/css/css-position/static-position/vlr-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-012.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-ltr.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-009.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-rtl.html`
-- `external/wpt/css/css-position/static-position/htb-ltr-ltr.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-ltr.html`
-- `external/wpt/css/css-position/static-position/vlr-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-containing-block-with-border.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-ltr.html`
-- `external/wpt/css/css-position/static-position/vrl-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/static-position/htb-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-014.html`
-- `external/wpt/css/css-position/static-position/vlr-ltr-ltr.html`
-- `external/wpt/css/css-position/static-position/htb-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-011.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-007.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-rtl.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-004.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-002.html`
-- `external/wpt/css/css-position/static-position/vrl-ltr-ltr.html`
+- `external/wpt/css/css-position/parsing/inset-valid.html`
+- `external/wpt/css/css-position/parsing/left-invalid.html`
+- `external/wpt/css/css-position/parsing/bottom-valid.html`
+- `external/wpt/css/css-position/animations/top-composition.html`
+- `external/wpt/css/css-position/animations/bottom-composition.html`
+- `external/wpt/css/css-position/animations/left-composition.html`
+- `external/wpt/css/css-position/animations/bottom-interpolation.html`
+- `external/wpt/css/css-position/animations/left-interpolation.html`
+- `external/wpt/css/css-position/animations/right-interpolation.html`
+- `external/wpt/css/css-position/animations/position-interpolation.html`
+- `external/wpt/css/css-position/animations/right-composition.html`
+- `external/wpt/css/css-position/animations/top-interpolation.html`
+- `external/wpt/css/css-position/overlay/animation/overlay-interpolation.html`
+- `external/wpt/css/css-position/overlay/overlay-button-appearance.html`
+- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal.html`
+- `external/wpt/css/css-position/overlay/overlay-popover-backdrop-crash.html`
+- `external/wpt/css/css-position/overlay/overlay-user-agent-rules.html`
+- `external/wpt/css/css-position/overlay/overlay-transition.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-backdrop.html`
+- `external/wpt/css/css-position/overlay/overlay-computed.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-property.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-finished.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-out-rendering.html`
+- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal-in-svg-crash.html`
+- `external/wpt/css/css-position/overlay/overlay-valid.html`
+- `external/wpt/css/css-position/overlay/backdrop-outside-top-layer.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-dialog.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-backdrop-entry.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-in-rendering.html`
+- `external/wpt/css/css-position/overlay/overlay-invalid.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change.html`
+- `external/wpt/css/css-position/crashtests/position-absolute-crash-014.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-crash.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-3.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-delete-continuations-001.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-003.html`
+- `external/wpt/css/css-position/crashtests/sticky-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/sticky-in-transform-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/top-layer-dialog-crash.html`
+- `external/wpt/css/css-position/crashtests/nested-scroll-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/top-layer-slot-adopt-crash.html`
+- `external/wpt/css/css-position/crashtests/top-layer-slot-remove-crash.html`
+- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-001.html`
+- `external/wpt/css/css-position/crashtests/dynamic-change-inset-svg-text-subtree.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-002.html`
+- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-002.html`
+- `external/wpt/css/css-position/crashtests/abspos-move-removes-scrollbar.html`
+- `external/wpt/css/css-position/crashtests/dynamic-fixed-in-nested-absolutes-crash.html`
+- `external/wpt/css/css-position/crashtests/content-visibility-abspos-continuations-crash.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-001.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-2.html`
+- `external/wpt/css/css-position/crashtests/scroll-tree-parent-construction.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-rtl-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-ltr-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-rtl-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-ltr-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-rtl-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-ltr-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-ltr-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-rtl-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/vlr-ltr-ltr-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vlr-rtl-ltr-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vlr-rtl-rtl-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vrl-rtl-rtl-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vrl-rtl-ltr-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vrl-ltr-rtl-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vrl-ltr-ltr-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vlr-ltr-rtl-in-multicols.tentative.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-flex.html`
 - `external/wpt/css/css-position/static-position/block-level-absolute-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-013.html`
-- `external/wpt/css/css-position/static-position/vrl-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-008.html`
-- `external/wpt/css/css-position/static-position/vrl-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-ltr.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-007.html`
 - `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-007a.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-006.html`
-- `external/wpt/css/css-position/containing-block-change-scrollframe.html`
-- `external/wpt/css/css-position/position-absolute-center-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-005.html`
-- `external/wpt/css/css-position/sticky/sticky-after-input.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-tr-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-nested.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-tr-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-used-values.html`
-- `external/wpt/css/css-position/sticky/position-sticky-stacking-context-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-input-box-gets-focused-after-scroll.html`
-- `external/wpt/css/css-position/sticky/position-sticky-stacking-context.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-details-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-rtl.html`
-- `external/wpt/css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-transforms.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fractional-offset.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-thead-th.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic-axis-change-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-child-multicolumn.html`
-- `external/wpt/css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-right.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-008.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-012.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-009.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-ltr.html`
+- `external/wpt/css/css-position/static-position/vlr-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/static-position-through-absolute-in-inline-containing-block.html`
+- `external/wpt/css/css-position/static-position/vrl-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-005.html`
+- `external/wpt/css/css-position/static-position/inline-containing-block-with-border.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-006.html`
+- `external/wpt/css/css-position/static-position/vlr-rtl-ltr.tentative.html`
+- `external/wpt/css/css-position/static-position/vlr-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-002.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change-vertical-rl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-rtl.html`
+- `external/wpt/css/css-position/static-position/htb-rtl-ltr.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-left-after-static-position-change.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-011.html`
+- `external/wpt/css/css-position/static-position/vlr-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/htb-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-010.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-ltr.html`
+- `external/wpt/css/css-position/static-position/vrl-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-ltr.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-013.html`
+- `external/wpt/css/css-position/static-position/htb-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/vrl-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/htb-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-003.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-004.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-014.html`
+- `external/wpt/css/css-position/static-position/vrl-rtl-ltr.tentative.html`
 - `external/wpt/css/css-position/sticky/position-sticky-column-reverse-flex.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scroll-with-clip-and-abspos.html`
-- `external/wpt/css/css-position/sticky/position-sticky-continuation-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-rendering.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scroll-offset-clamp-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-iframe.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins.html`
-- `external/wpt/css/css-position/sticky/sticky-continuation-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-print.html`
-- `external/wpt/css/css-position/sticky/position-sticky-block-in-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-writing-modes.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-ib-split-execcommand-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-parts.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-float-clearance-dynamic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flexbox.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-root-scroller.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrollIntoView.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-ib-split-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-large-top-2.tentative.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-stacking-context-002.html`
 - `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-overflow.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-thead-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-used-values.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-tr-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-iframe.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-006.html`
+- `external/wpt/css/css-position/sticky/sticky-after-input.html`
+- `external/wpt/css/css-position/sticky/position-sticky-root-scroller.html`
+- `external/wpt/css/css-position/sticky/position-sticky-rtl.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrollIntoView.html`
 - `external/wpt/css/css-position/sticky/position-sticky-right-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-large-top.tentative.html`
-- `external/wpt/css/css-position/sticky/position-sticky-contained-by-display-table.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scroll-reposition.html`
 - `external/wpt/css/css-position/sticky/position-sticky-bottom-007.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-print.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-top-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-overflow.html`
+- `external/wpt/css/css-position/sticky/position-sticky-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-block-in-sticky-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic-axis-change-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-and-right-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flexbox.html`
 - `external/wpt/css/css-position/sticky/position-sticky-table-pixel-rounding.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-tfoot-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-parts.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-in-fixed-container.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-continuation-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-006.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-right-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-contained-by-display-table.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-thead-th.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-overflow-clip-container.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-float-clearance-dynamic.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-006.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fractional-offset.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-overflow-padding.html`
 - `external/wpt/css/css-position/sticky/position-sticky-inflow-position.html`
 - `external/wpt/css/css-position/sticky/position-sticky-table-td-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-hyperlink.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scroll-reposition.html`
-- `external/wpt/css/css-position/sticky/position-sticky-overflow-clip-container.html`
-- `external/wpt/css/css-position/sticky/position-sticky-on-minimum-scale.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-padding-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-tr-bottom.html`
 - `external/wpt/css/css-position/sticky/position-sticky-transforms-translate.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-top-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor.html`
-- `external/wpt/css/css-position/sticky/position-sticky-parsing.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scroll-with-clip-and-abspos.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-table.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-subpixel-zoom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-transforms.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-child-multicolumn.html`
+- `external/wpt/css/css-position/sticky/sticky-continuation-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-large-top-2.tentative.html`
+- `external/wpt/css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic.html`
+- `external/wpt/css/css-position/sticky/position-sticky-details-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-writing-modes.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-padding-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-basic.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-input-box-gets-focused-after-scroll.html`
+- `external/wpt/css/css-position/sticky/position-sticky-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-padding-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-ib-split-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-on-minimum-scale.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling.html`
+- `external/wpt/css/css-position/sticky/position-sticky-stacking-context.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-large-top.tentative.html`
+- `external/wpt/css/css-position/sticky/position-sticky-ib-split-execcommand-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-get-bounding-client-rect.html`
+- `external/wpt/css/css-position/sticky/position-sticky-hyperlink.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top.html`
 - `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-001-print.html`
 - `external/wpt/css/css-position/sticky/position-sticky-grid.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-table.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-overconstrained.html`
-- `external/wpt/css/css-position/sticky/position-sticky-change-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-thead-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-padding-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-rendering.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom.html`
 - `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-and-right-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scroll-offset-clamp-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-change-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-nested.html`
+- `external/wpt/css/css-position/sticky/position-sticky-parsing.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins-003.html`
 - `external/wpt/css/css-position/sticky/position-sticky-overflow-hidden.html`
 - `external/wpt/css/css-position/sticky/position-sticky-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-basic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-001.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-subpixel-zoom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-right-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-in-fixed-container.html`
-- `external/wpt/css/css-position/sticky/position-sticky-overflow-padding.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-001.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-tfoot-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-get-bounding-client-rect.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-003.html`
-- `external/wpt/css/css-position/position-fixed-dynamic-containing-block.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-005.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position.html`
-- `external/wpt/css/css-position/position-absolute-abspos-table-dynamic.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-003.html`
-- `external/wpt/css/css-position/position-absolute-padding-percentage.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-004.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-007.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-dynamic.html`
-- `external/wpt/css/css-position/position-fixed-scroll-overlap.html`
-- `external/wpt/css/css-position/nested-inline-abspos-child-with-siblings.html`
-- `external/wpt/css/css-position/position-relative-007.html`
-- `external/wpt/css/css-position/position-absolute-center-003.html`
-- `external/wpt/css/css-position/position-change-after-width-change.html`
-- `external/wpt/css/css-position/position-fixed-overflow-print.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-002.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-008b.html`
-- `external/wpt/css/css-position/position-absolute-chrome-bug-001.html`
-- `external/wpt/css/css-position/containing-block-change-button.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-009.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-containing-block.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-overflow-001.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-top-absolute-child.html`
-- `external/wpt/css/css-position/position-change-in-nested-containing-blocks.html`
-- `external/wpt/css/css-position/invalidate-opacity-negative-z-index.html`
-- `external/wpt/css/css-position/position-absolute-replaced-with-display-table.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-formatting-context.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-010.html`
-- `external/wpt/css/css-position/position-absolute-root-element-flex.html`
-- `external/wpt/css/css-position/change-insets-inside-strict-containment-nested.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-left.html`
-- `external/wpt/css/css-position/position-relative-table-tr-left-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-multicol-001.html`
-- `external/wpt/css/css-position/backdrop-inherit-computed.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-input.html`
-- `external/wpt/css/css-position/position-absolute-under-non-containing-stacking-context.html`
-- `external/wpt/css/css-position/position-absolute-margin-auto-001.html`
-- `external/wpt/css/css-position/position-relative-005.html`
-- `external/wpt/css/css-position/hypothetical-box-scroll-viewport.html`
-- `external/wpt/css/css-position/position-relative-table-tr-top.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-crash.html`
 - `external/wpt/css/css-position/position-relative-015.html`
-- `external/wpt/css/css-position/position-absolute-iframe-print-002.sub.html`
-- `external/wpt/css/css-position/position-relative-001.html`
-- `external/wpt/css/css-position/position-absolute-replaced-minmax.html`
-- `external/wpt/css/css-position/backdrop-ua-style.html`
-- `external/wpt/css/css-position/position-relative-003.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-003.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-001.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-list-marker.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-004.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-004.html`
-- `external/wpt/css/css-position/position-relative-table-td-left.html`
-- `external/wpt/css/css-position/position-absolute-root-element-grid.html`
-- `external/wpt/css/css-position/nested-inline-abspos-child.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-002.html`
+- `external/wpt/css/css-position/position-absolute-with-negative-sized-imcb.html`
+- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-static-position-opposite-direction.html`
 - `external/wpt/css/css-position/absolute-pos-box-inside-fixed-pos-box-with-changing-height.html`
-- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed-z-order.html`
-- `external/wpt/css/css-position/position-absolute-scrollable-overflow-zero.html`
-- `external/wpt/css/css-position/position-sticky-dynamic-ancestor-001.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-top.html`
+- `external/wpt/css/css-position/nested-positions-crash.html`
+- `external/wpt/css/css-position/position-relative-table-tr-top-absolute-child.html`
+- `external/wpt/css/css-position/position-change-in-nested-containing-blocks.html`
+- `external/wpt/css/css-position/position-absolute-table-001.html`
+- `external/wpt/css/css-position/position-relative-001.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-008a.html`
+- `external/wpt/css/css-position/position-absolute-iframe-print-001.sub.html`
+- `external/wpt/css/css-position/position-absolute-center-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-001.html`
+- `external/wpt/css/css-position/position-relative-005.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-005.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-004.html`
+- `external/wpt/css/css-position/position-absolute-root-element-dynamic-height.html`
+- `external/wpt/css/css-position/inheritance.html`
+- `external/wpt/css/css-position/nested-inline-abspos-child.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-margin-top.html`
+- `external/wpt/css/css-position/position-relative-006.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-013.html`
+- `external/wpt/css/css-position/position-relative-dynamic-percentage-inset-auto-height.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-input.html`
+- `external/wpt/css/css-position/position-fixed-overflow-print.html`
+- `external/wpt/css/css-position/box-insets-top-right-bottom-left.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position.html`
+- `external/wpt/css/css-position/change-insets-inside-strict-containment-nested.html`
+- `external/wpt/css/css-position/position-absolute-replaced-intrinsic-size.tentative.html`
+- `external/wpt/css/css-position/position-absolute-root-element-grid.html`
+- `external/wpt/css/css-position/position-absolute-large-negative-inset.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-other.html`
+- `external/wpt/css/css-position/position-fixed-root-element-grid.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-004.html`
+- `external/wpt/css/css-position/position-relative-008.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-dynamic.html`
+- `external/wpt/css/css-position/position-absolute-fit-content-auto-margin.html`
+- `external/wpt/css/css-position/containing-block-change-button.html`
+- `external/wpt/css/css-position/position-static-001.html`
+- `external/wpt/css/css-position/position-change.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-left.html`
+- `external/wpt/css/css-position/containing-block-change-scrollframe.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-002.html`
+- `external/wpt/css/css-position/position-relative-014.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-containing-block.html`
+- `external/wpt/css/css-position/sticky-dialog.html`
+- `external/wpt/css/css-position/position-absolute-center-006.html`
+- `external/wpt/css/css-position/invalidate-opacity-negative-z-index.html`
+- `external/wpt/css/css-position/position-relative-table-caption.html`
+- `external/wpt/css/css-position/position-relative-table-thead-left.html`
+- `external/wpt/css/css-position/position-relative-009.html`
+- `external/wpt/css/css-position/position-relative-004.html`
+- `external/wpt/css/css-position/position-fixed-root-element-flex.html`
+- `external/wpt/css/css-position/position-absolute-iframe-print-002.sub.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-007.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-002.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-001.html`
+- `external/wpt/css/css-position/position-relative-002.html`
+- `external/wpt/css/css-position/nested-inline-abspos-child-with-siblings.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-003.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-003.html`
+- `external/wpt/css/css-position/position-absolute-center-001.html`
+- `external/wpt/css/css-position/position-absolute-replaced-no-intrinsic-size.tentative.html`
+- `external/wpt/css/css-position/backdrop-inherit-computed.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-overflow-001.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-top-absolute-child.html`
+- `external/wpt/css/css-position/position-relative-table-thead-top.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-004.html`
+- `external/wpt/css/css-position/abspos-align-self-start-percentage-height-replaced.html`
+- `external/wpt/css/css-position/position-relative-003.html`
 - `external/wpt/css/css-position/position-absolute-crash-chrome-006.html`
-- `external/wpt/css/css-position/position-fixed-at-bottom-right-on-viewport.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-002.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-004.html`
+- `external/wpt/css/css-position/position-relative-table-thead-top-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-margin-auto-001.html`
 - `external/wpt/css/css-position/position-relative-011.html`
+- `external/wpt/css/css-position/position-absolute-abspos-table-dynamic.html`
+- `external/wpt/css/css-position/position-relative-float-clearance-dynamic.html`
+- `external/wpt/css/css-position/position-absolute-replaced-minmax.html`
+- `external/wpt/css/css-position/position-relative-table-tr-left.html`
+- `external/wpt/css/css-position/backdrop-ua-style.html`
+- `external/wpt/css/css-position/backdrop-inherit-rendered.html`
+- `external/wpt/css/css-position/position-absolute-container-dynamic.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-left-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-margin-auto-001.html`
+- `external/wpt/css/css-position/position-absolute-center-004.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-006.html`
+- `external/wpt/css/css-position/position-absolute-replaced-with-display-table.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-006.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-button.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-003.html`
+- `external/wpt/css/css-position/position-sticky-dynamic-ancestor-001.html`
+- `external/wpt/css/css-position/position-absolute-chrome-bug-002.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-top-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-center-007.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-005.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-007.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-list-marker.html`
+- `external/wpt/css/css-position/position-relative-table-td-top.html`
+- `external/wpt/css/css-position/position-relative-empty-inline.html`
+- `external/wpt/css/css-position/hypothetical-box-scroll-parent.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-001.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-auto-overflow.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-011.html`
+- `external/wpt/css/css-position/position-fixed-at-bottom-right-on-viewport.html`
+- `external/wpt/css/css-position/position-absolute-root-element-flex.html`
+- `external/wpt/css/css-position/hypothetical-box-scroll-viewport.html`
+- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-009.html`
+- `external/wpt/css/css-position/replaced-object-backdrop.html`
+- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-fit-content.html`
+- `external/wpt/css/css-position/position-relative-aspect-ratio-002.html`
+- `external/wpt/css/css-position/position-absolute-center-003.html`
+- `external/wpt/css/css-position/position-relative-table-tr-top.html`
+- `external/wpt/css/css-position/position-change-after-display-change.html`
+- `external/wpt/css/css-position/position-relative-root-percentage-top.html`
+- `external/wpt/css/css-position/position-relative-012.html`
+- `external/wpt/css/css-position/abspos-min-content-min-height-percentage-replaced-content-decrease.html`
+- `external/wpt/css/css-position/position-relative-table-td-left.html`
+- `external/wpt/css/css-position/block-axis-constraint-changes-for-out-of-flow-box.html`
+- `external/wpt/css/css-position/position-absolute-percentage-height.html`
+- `external/wpt/css/css-position/position-relative-table-thead-left-absolute-child.html`
+- `external/wpt/css/css-position/position-relative-016.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-left.html`
+- `external/wpt/css/css-position/position-fixed-scroll-overlap.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-overflow-002.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-012.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-011.html`
+- `external/wpt/css/css-position/position-relative-aspect-ratio-001.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-002.html`
+- `external/wpt/css/css-position/fixed-z-index-blend.html`
+- `external/wpt/css/css-position/position-change-after-width-change.html`
+- `external/wpt/css/css-position/position-absolute-under-non-containing-stacking-context.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-003.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-formatting-context.html`
+- `external/wpt/css/css-position/position-absolute-padding-percentage.html`
+- `external/wpt/css/css-position/backdrop-tree-abiding-slotted.html`
+- `external/wpt/css/css-position/position-absolute-chrome-bug-001.html`
+- `external/wpt/css/css-position/position-absolute-scrollable-overflow-zero.html`
+- `external/wpt/css/css-position/position-relative-inline-multiple-lines-001.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-009.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-012.html`
+- `external/wpt/css/css-position/position-absolute-fieldset.html`
+- `external/wpt/css/css-position/position-relative-table-tr-left-absolute-child.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-top.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-002.html`
+- `external/wpt/css/css-position/abspos-stretch-min-content-min-height-percentage-aspect-ratio-content-decrease.html`
+- `external/wpt/css/css-position/position-relative-010.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-008.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-001.html`
+- `external/wpt/css/css-position/position-absolute-multicol-001.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-010.html`
+- `external/wpt/css/css-position/position-fixed-dynamic-containing-block.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-001.html`
+- `external/wpt/css/css-position/position-absolute-fit-content.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-003.html`
+- `external/wpt/css/css-position/position-absolute-container-dynamic-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-010.html`
+- `external/wpt/css/css-position/z-index-blend-will-change-overlapping-layers.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-005.html`
+- `external/wpt/css/css-position/position-absolute-scrollable-overflow-001.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-001.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-table-cell.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-007a.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-008b.html`
+- `external/wpt/css/css-position/position-fixed-video-controls-print.html`
+- `external/wpt/css/css-position/position-relative-007.html`
 - `external/wpt/css/css-position/position-absolute-in-inline-007b.html`
-- `fast/layers/zindex-hit-test.html`
-- `fast/layers/no-clipping-overflow-hidden-hardware-acceleration.html`
-- `fast/layers/layer-status-change-crash.html`
-- `fast/layers/layer-content-visibility-change.html`
-- `fast/layers/no-clipping-overflow-hidden-added-after-transform.html`
-- `fast/layers/crash-remove-scrollbar-no-scrollable-area.html`
-- `fast/layers/scroll-overflow-no-layer.html`
-- `fast/layers/perspective-relpos-image-no-display.html`
-- `fast/layers/removed-by-scroll-handler.html`
-- `fast/layers/generated-layer-scrollbar-crash.html`
-- `fast/layers/visible-layer-with-hidden-parent.html`
-- `fast/layers/nested-layers-1.html`
-- `fast/layers/transform-inline-no-display.html`
+- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed-z-order.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-inline.html`
+- `external/wpt/css/css-position/position-fixed-dynamic-transformed-sibling.html`
+- `external/wpt/css/css-position/position-relative-013.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-left-absolute-child.html`
+- `compositing/overflow/overflow-scroll-with-local-background.html`
+- `compositing/overflow/scrollbar-layer-placement.html`
+- `compositing/overflow/overflow-compositing-descendant.html`
+- `compositing/overflow/image-load-overflow-scrollbars.html`
+- `compositing/overflow/overflow-scroll-background-transparent-to-opaque.html`
+- `compositing/overflow/scrolling-content-clip-to-viewport.html`
+- `compositing/overflow/update-widget-positions-on-nested-frames-and-scrollers.html`
+- `compositing/overflow/repaint-after-losing-scrollbars.html`
+- `compositing/overflow/siblings-with-border-radius-ancestor.html`
+- `compositing/overflow/non-composited-sticky-element-in-main-thread-scrolled-composited-ancestor.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-reference.html`
+- `compositing/overflow/ancestor-overflow-layer-of-sticky-child-of-compositing-container.html`
+- `compositing/overflow/scroll-neg-z-index-and-composited-child.html`
+- `compositing/overflow/overflow-scroll-with-local-image-background.html`
+- `compositing/overflow/composited-sticky-element-perspective-child-layer.html`
+- `compositing/overflow/rotate-then-clip-z-order-interleave.html`
+- `compositing/overflow/border-radius-styles-with-composited-child.html`
+- `compositing/overflow/transform-should-update-container-overflow.html`
+- `compositing/overflow/siblings-composited-with-border-radius-ancestor.html`
+- `compositing/overflow/mask-with-filter.html`
+- `compositing/overflow/fixed-element-in-isolated-composited-ancestor.html`
+- `compositing/overflow/overflow-scroll-with-negative-offset-translucent-outline.html`
+- `compositing/overflow/composited-scroll-with-fractional-translation.html`
+- `compositing/overflow/rtl-overflow.html`
+- `compositing/overflow/rotate-clip.html`
+- `compositing/overflow/scroll-children-do-not-paint-comp-scroll-phase.html`
+- `compositing/overflow/do-not-crash-when-checking-frame-view-is-scrollable.html`
+- `compositing/overflow/scroll-parent-with-non-stacking-context-composited-ancestor.html`
+- `compositing/overflow/fixed-pos-escape-clip-and-apply-noncomposited-clip.html`
+- `compositing/overflow/clip-parent-of-non-scrolled.html`
+- `compositing/overflow/mask-with-small-content-rect.html`
+- `compositing/overflow/rotate-then-clip-effect-interleave.html`
+- `compositing/overflow/do-not-crash-use-after-free-update-widget-positions.html`
+- `compositing/overflow/grandchild-with-border-radius-ancestor.html`
+- `compositing/overflow/overflow-with-negative-z-index-child.html`
+- `compositing/overflow/non-composited-scroll-inside-composited-fixed-position.html`
+- `compositing/overflow/iframe-nested-scroll-children.html`
+- `compositing/overflow/grandchild-composited-with-border-radius-ancestor.html`
+- `compositing/overflow/mixed-composited-nested-sticky.html`
+- `compositing/overflow/composited-nested-sticky-deep.html`
+- `compositing/overflow/border-radius-composited-subframe.html`
+- `compositing/overflow/handle-non-ancestor-clip-parent.html`
+- `compositing/overflow/clip-parent-reset.html`
+- `compositing/overflow/border-radius-above-composited-subframe.html`
+- `compositing/overflow/nested-overflow-clip.html`
+- `compositing/overflow/composited-nested-sticky-top.html`
+- `compositing/overflow/clip-escaping-reverse-order-should-not-crash.html`
+- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child.html`
+- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child-positioned.html`
+- `compositing/overflow/zero-size-overflow.html`
+- `compositing/overflow/composited-sticky-element.html`
+- `compositing/overflow/paint-neg-z-order-descendants-into-scrolling-contents-layer.html`
+- `compositing/overflow/theme-affects-visual-overflow.html`
+- `compositing/overflow/composited-sticky-overflow-padding.html`
+- `compositing/overflow/scrolling-content-layer-should-not-be-clipped.html`
+- `compositing/overflow/composited-sticky-element-enclosing-layers.html`
+- `compositing/overflow/content-loses-scrollbars.html`
+- `compositing/overflow/overflow-scroll-content-fractional-offset.html`
+- `compositing/overflow/surface-over-composited-offscreen.html`
+- `compositing/overflow/scrollbars-with-clipped-owner.html`
+- `compositing/overflow/overflow-scrollbar-gutter-layers.html`
+- `compositing/overflow/escape-clip-to-scroll-sibling-should-not-crash.html`
+- `compositing/overflow/composited-nested-sticky-table.html`
+- `compositing/overflow/content-gains-scrollbars.html`
+- `compositing/overflow/border-radius-on-grandparent-composited-grandchild.html`
+- `compositing/overflow/parent-overflow.html`
+- `compositing/overflow/overflow-hidden-canvas-layer.html`
+- `compositing/overflow/empty-composited-child-of-border-radius-ancestor.html`
+- `compositing/overflow/clipping-ancestor-with-accelerated-scrolling-ancestor.html`
+- `compositing/overflow/clip-parent-across-transform-boundary.html`
+- `compositing/overflow/accelerated-overflow-scroll-should-not-affect-perspective.html`
+- `compositing/overflow/non-reparented-overlay-scrollbars.html`
+- `compositing/overflow/escape-clip-and-paint-before-clip-parent.html`
+- `compositing/overflow/nested-render-surfaces.html`
+- `compositing/overflow/transform-should-update-absolute-clip-rects.html`
+- `compositing/overflow/scrollbar-painting.html`
+- `compositing/overflow/do-not-paint-outline-into-composited-scrolling-contents.html`
+- `compositing/overflow/do-not-repaint-if-scrolling-composited-layers.html`
+- `compositing/overflow/tiled-mask.html`
+- `compositing/overflow/overflow-auto-with-touch-toggle.html`
+- `compositing/overflow/scroll-ancestor-update.html`
+- `compositing/overflow/relpos-under-abspos-border-radius.html`
+- `compositing/overflow/nested-border-radius-clipping.html`
+- `compositing/overflow/nested-vertical-rl-overflow.html`
+- `compositing/overflow/overflow-scaled-descendant-overlapping.html`
+- `compositing/overflow/composited-scroller-can-be-normal-flow.html`
+- `compositing/overflow/composited-scroll-overlap-test.html`
+- `compositing/overflow/composited-sticky-element-enclosing-layers-stacking-context.html`
+- `compositing/overflow/siblings-composited-with-border-radius-ancestor-one-clipped.html`
+- `compositing/overflow/get-transform-from-non-box-container.html`
+- `compositing/overflow/composited-nested-sticky-left.html`
+- `compositing/overflow/local-attachment-border-radius-styles-with-composited-child.html`
+- `compositing/overflow/scaled-mask.html`
+- `compositing/overflow/remove-overflow-crash2.html`
+- `compositing/overflow/do-not-assert-on-invisible-composited-layers.html`
+- `compositing/overflow/clip-rotate-opacity-fixed.html`
+- `compositing/overflow/nested-frame-overflow-crash.html`
+- `compositing/overflow/reparented-scrollbars-non-sc-anc.html`
+- `compositing/overflow/overflow-scroll-background-fractional-offset.html`
+- `compositing/overflow/border-radius-outside-bounds-of-compositing-ancestor.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-path-text.html`
+- `compositing/overflow/overflow-scroll.html`
+- `compositing/overflow/fixed-position-ancestor-clip.html`
+- `compositing/overflow/reflected-overlay-scrollbars-should-respect-ancestor-clip.html`
+- `compositing/overflow/composited-sticky-element-stacking-context.html`
+- `compositing/overflow/reflected-overlay-scrollbars-should-appear-without-compositing.html`
+- `compositing/overflow/clip-content-under-overflow-controls.html`
+- `compositing/overflow/rotate-then-clip.html`
+- `compositing/overflow/border-radius-clip-subpixel-accumulation.html`
+- `compositing/overflow/iframe-scroll-children.html`
+- `compositing/overflow/composited-sticky-element-in-composited-ancestor-with-content-offset.html`
+- `compositing/overflow/clip-descendents.html`
+- `compositing/overflow/composited-sticky-element-with-non-integer-relative-position-to-container.html`
+- `compositing/overflow/overflow-scroll-background-opaque-to-transparent.html`
+- `compositing/overflow/composited-scroll-background-obscured.html`
+- `compositing/overflow/reparented-unclipped-overlay-scrollbars-with-offset-from-renderer.html`
+- `compositing/overflow/fixed-pos-escape-clip-having-non-stacking-context-clipping-container.html`
+- `compositing/overflow/absolute-element-in-isolated-composited-ancestor.html`
+- `compositing/overflow/overflow-scroll-with-local-background-and-child.html`
+- `compositing/overflow/nested-render-surfaces-with-rotation.html`
+- `compositing/overflow/body-switch-composited-scrolling.html`
+- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-fixed.html`
+- `compositing/overflow/mixed-composited-nested-sticky-overflow-scroller.html`
+- `compositing/overflow/ancestor-overflow.html`
+- `compositing/overflow/overflow-scrollbar-layers.html`
+- `compositing/overflow/resize-painting.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-path.html`
+- `compositing/overflow/nested-scrolling.html`
+- `compositing/overflow/fixed-element-escape-fixed-overflow-clip.html`
+- `compositing/overflow/transform-in-empty-container.html`
+- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-absolute.html`
+- `compositing/overflow/textarea-scroll-touch.html`
+- `compositing/overflow/reparented-overlay-scrollbars-should-respect-ancestor-clip.html`
+- `compositing/overflow/border-radius-on-parent-composited-grandchild.html`
+- `compositing/overflow/relpos-under-abspos-overflow-hidden-opacity.html`
+- `compositing/overflow/overflow-clip-with-accelerated-scrolling-ancestor.html`
+- `compositing/overflow/universal-accelerated-overflow-scroll.html`
+- `compositing/overflow/descendant-with-clip-path.html`
+- `compositing/overflow/nested-render-surfaces-with-intervening-clip.html`
+- `compositing/overflow/iframe-inside-overflow-clipping.html`
+- `compositing/overflow/scroller-with-border-radius.html`
+- `compositing/overflow/composited-layer-under-border-radius-under-composited-layer.html`
+- `compositing/overflow/fractional-sized-scrolling-layer.html`
+- `compositing/overflow/border-radius-on-squashed-layers.html`
+- `compositing/overflow/overflow-positioning.html`
+- `compositing/overflow/overlap-testing-ancestor-scroller-high-dpi.html`
+- `compositing/overflow/composited-sticky-overflow-border.html`
+- `compositing/overflow/ancestor-with-clip-path.html`
+- `compositing/overflow/border-radius-on-two-ancestors-composited-grandchild.html`
 - `fast/layers/nested-layers-2.html`
-- `fast/layers/scroll-no-visible-content-but-visible-descendant.html`
-- `fast/layers/crash-no-scrollable-area-scrollbars.html`
-- `fast/layers/positioned-inside-root-with-margins.html`
-- `fast/layers/zindex-inherit.html`
-- `fast/layers/remove-layer-with-nested-stacking.html`
-- `fast/layers/nested-layers-4.html`
-- `fast/layers/clip-rects-transformed.html`
-- `fast/layers/scrollable-area-removed-on-scroll-crash.html`
-- `fast/layers/clip-rects-transformed-2.html`
-- `fast/layers/nested-layers-3.html`
-- `fast/layers/self-painting-outline.html`
-- `fast/layers/resize-layer-deletion-crash.html`
-- `fast/layers/opacity-change-stacking-context.html`
-- `fast/layers/overflow-hidden-rounded-corners-occlusion.html`
-- `fast/layers/assert-RenderLayer-update-positions.html`
+- `fast/layers/scroll-with-transform-composited-layer.html`
+- `fast/layers/overflow-scroll-auto-switch.html`
+- `fast/layers/zindex-hit-test.html`
 - `fast/layers/crash-shadowdom-scrollbar-no-scrollable-area.html`
-- `fast/layers/opacity-stacking.html`
-- `fast/layers/perspective-inline-no-display.html`
-- `fast/layers/negative-scroll-positions.html`
-- `fast/layers/zindex-ridonkulous.html`
-- `fast/layers/add-layer-with-nested-stacking.html`
 - `fast/layers/clip-rects-assertion.html`
-- `fast/layers/no-clipping-overflow-hidden-added-after-transition.html`
+- `fast/layers/removed-by-scroll-handler.html`
 - `fast/layers/backface-visibility-zero-width.html`
-- `fast/layers/geometry-map-transform-state-translation-mismatch.html`
+- `fast/layers/generated-layer-scrollbar-crash.html`
+- `fast/layers/opacity-stacking.html`
+- `fast/layers/inline-dirty-z-order-lists.html`
+- `fast/layers/crash-no-scrollable-area-scrollbars.html`
+- `fast/layers/assert-RenderLayer-update-positions.html`
 - `fast/layers/overflow-hidden-clip-path-occlusion.html`
-- `wpt_internal/z-index/z-index-relative-extremes.html`
-- `wpt_internal/z-index/z-index-relative-stack.html`
+- `fast/layers/geometry-map-transform-state-translation-mismatch.html`
+- `fast/layers/nested-layers-3.html`
+- `fast/layers/zindex-inherit.html`
+- `fast/layers/overflow-hidden-rounded-corners-occlusion.html`
+- `fast/layers/add-layer-with-nested-stacking.html`
+- `fast/layers/resize-layer-deletion-crash.html`
+- `fast/layers/scroll-overflow-no-layer.html`
+- `fast/layers/scroll-rect-to-visible.html`
+- `fast/layers/remove-layer-with-nested-stacking.html`
+- `fast/layers/self-painting-outline.html`
+- `fast/layers/opacity-outline.html`
+- `fast/layers/crash-remove-scrollbar-no-scrollable-area.html`
+- `fast/layers/nested-layers-4.html`
+- `fast/layers/clip-rects-transformed-2.html`
+- `fast/layers/layer-visibility.html`
+- `fast/layers/layer-status-change-crash.html`
+- `fast/layers/positioned-inside-root-with-margins.html`
+- `fast/layers/perspective-relpos-image-no-display.html`
+- `fast/layers/remove-only-this-layer-update.html`
+- `fast/layers/layer-content-visibility-change.html`
+- `fast/layers/transform-inline-no-display.html`
+- `fast/layers/opacity-change-stacking-context.html`
+- `fast/layers/no-clipping-overflow-hidden-hardware-acceleration.html`
+- `fast/layers/visible-layer-with-hidden-parent.html`
+- `fast/layers/normal-flow-hit-test.html`
+- `fast/layers/perspective-inline-no-display.html`
+- `fast/layers/opacity-transforms.html`
+- `fast/layers/scroll-with-transform-layer.html`
+- `fast/layers/no-clipping-overflow-hidden-added-after-transition.html`
+- `fast/layers/scrollable-area-removed-on-scroll-crash.html`
+- `fast/layers/layer-visibility-sublayer.html`
+- `fast/layers/negative-scroll-positions.html`
+- `fast/layers/scroll-no-visible-content-but-visible-descendant.html`
+- `fast/layers/clip-rects-transformed.html`
+- `fast/layers/zindex-ridonkulous.html`
+- `fast/layers/no-clipping-overflow-hidden-added-after-transform.html`
+- `fast/layers/nested-layers-1.html`
 - `wpt_internal/z-index/z-index-relative-interaction.html`
-- `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
-- `wpt_internal/z-index/z-index-relative-parsing.html`
-- `wpt_internal/z-index/z-index-relative-computed.html`
-- `wpt_internal/z-index/edge-cases.html`
-- `wpt_internal/z-index/z-index-relative-paint.html`
 - `wpt_internal/z-index/z-index-relative-animation.html`
-- `wpt_internal/z-index/z-index-relative-applies.html`
+- `wpt_internal/z-index/z-index-relative-paint.html`
 - `wpt_internal/z-index/z-index-relative-paint-clamp.html`
+- `wpt_internal/z-index/edge-cases.html`
+- `wpt_internal/z-index/z-index-relative-computed.html`
+- `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
+- `wpt_internal/z-index/z-index-relative-stack.html`
+- `wpt_internal/z-index/z-index-relative-extremes.html`
+- `wpt_internal/z-index/z-index-relative-applies.html`
+- `wpt_internal/z-index/z-index-relative-parsing.html`
 
 </details>
 
 ## Regressions
 
-**Passed**: 611 tests ran as expected, 16 didn't: 15 of them also fail without the feature.
+**Passed**: 630 tests ran as expected (626 passed, 4 didn't), 1 didn't:
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
-Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2027-01-01 22:48 UTC on Chromium [`9db35b6677`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28), on Linux, in 1.4 minutes.
 
-627 tests: 607 passed, 1 unexpected pass, 4 expected failures, 15 known failures.
+631 tests: 626 passed, 1 unexpected pass, 4 expected failures.
 
 ### Didn't pass or didn't run
 
-- `compositing/overflow/mask-with-small-content-rect.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00001D1C02103638 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-with-transform-layer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C02113C70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/inline-dirty-z-order-lists.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C0210F660 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/remove-only-this-layer-update.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C021075B0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/overflow-scroll-auto-switch.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C02103A60 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-with-transform-composited-layer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C02105E40 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/scroll-rect-to-visible.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000063EC0210F970 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/opacity-outline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000063EC0210B2F0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/normal-flow-hit-test.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C02112918 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/layer-visibility.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000063EC02107690 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/overflow-scroll.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002AE40210DF98 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/scaled-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002AE4021129F0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `compositing/overflow/parent-overflow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002AE402112AA8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/opacity-transforms.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000063EC02107728 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/layers/layer-visibility-sublayer.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00003A2C0210FA28 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-position/position-absolute-in-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
-    assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
-  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
-    assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
-  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
-    assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
-    assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
-  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
-    assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
-  Harness: the test ran to completion.</pre>
-
-  </details>
 - `compositing/overflow/scaled-overflow.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00002AE4021034D0 URL: about:blank?reset-web-test</pre>
+  - Document 0x64402112508 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-position/position-absolute-in-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
+  +  assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
+  +[FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
+  +Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
+  +  assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
+  +[FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
+  +  assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
+  +  assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
+  +[FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
+  +  assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
+  +Harness: the test ran to completion.</pre>
 
   </details>
 - `fast/layers/video-layer.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1034,620 +803,639 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003A2C021105C8 URL: about:blank?reset-web-test</pre>
+  - Document 0x2c02113fd8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-position/out-of-flow-in-inline-content-intrinsic-size-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 
-<details markdown="1"><summary>607 passed</summary>
+<details markdown="1"><summary>626 passed</summary>
 
-- `compositing/overflow/relpos-under-abspos-border-radius.html`
-- `compositing/overflow/transform-should-update-container-overflow.html`
-- `compositing/overflow/reparented-scrollbars-non-sc-anc.html`
-- `compositing/overflow/universal-accelerated-overflow-scroll.html`
-- `compositing/overflow/mixed-composited-nested-sticky-overflow-scroller.html`
-- `compositing/overflow/surface-over-composited-offscreen.html`
-- `compositing/overflow/border-radius-above-composited-subframe.html`
-- `compositing/overflow/paint-neg-z-order-descendants-into-scrolling-contents-layer.html`
-- `compositing/overflow/overlap-testing-ancestor-scroller-high-dpi.html`
-- `compositing/overflow/rtl-overflow.html`
-- `compositing/overflow/clip-descendents.html`
-- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child.html`
-- `compositing/overflow/siblings-composited-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-sticky-overflow-border.html`
-- `compositing/overflow/mixed-composited-nested-sticky.html`
-- `compositing/overflow/scrollbar-painting.html`
-- `compositing/overflow/rotate-then-clip.html`
-- `compositing/overflow/nested-scrolling.html`
-- `compositing/overflow/clip-parent-across-transform-boundary.html`
-- `compositing/overflow/nested-render-surfaces-with-intervening-clip.html`
-- `compositing/overflow/content-loses-scrollbars.html`
-- `compositing/overflow/get-transform-from-non-box-container.html`
-- `compositing/overflow/overflow-scrollbar-layers.html`
-- `compositing/overflow/scroll-ancestor-update.html`
-- `compositing/overflow/clip-content-under-overflow-controls.html`
-- `compositing/overflow/escape-clip-to-scroll-sibling-should-not-crash.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-path-text.html`
-- `compositing/overflow/composited-scroll-with-fractional-translation.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-reference.html`
-- `compositing/overflow/overflow-auto-with-touch-toggle.html`
-- `compositing/overflow/clip-parent-of-non-scrolled.html`
-- `compositing/overflow/grandchild-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-sticky-element-with-non-integer-relative-position-to-container.html`
-- `compositing/overflow/iframe-inside-overflow-clipping.html`
-- `compositing/overflow/composited-sticky-overflow-padding.html`
-- `compositing/overflow/ancestor-overflow-layer-of-sticky-child-of-compositing-container.html`
-- `compositing/overflow/border-radius-clip-subpixel-accumulation.html`
-- `compositing/overflow/non-composited-sticky-element-in-main-thread-scrolled-composited-ancestor.html`
-- `compositing/overflow/absolute-element-in-isolated-composited-ancestor.html`
-- `compositing/overflow/scroll-children-do-not-paint-comp-scroll-phase.html`
-- `compositing/overflow/overflow-positioning.html`
-- `compositing/overflow/scroll-neg-z-index-and-composited-child.html`
-- `compositing/overflow/rotate-then-clip-z-order-interleave.html`
-- `compositing/overflow/border-radius-styles-with-composited-child.html`
-- `compositing/overflow/scrolling-content-layer-should-not-be-clipped.html`
-- `compositing/overflow/clip-rotate-opacity-fixed.html`
-- `compositing/overflow/composited-sticky-element-enclosing-layers-stacking-context.html`
-- `compositing/overflow/composited-scroll-overlap-test.html`
-- `compositing/overflow/fixed-element-in-isolated-composited-ancestor.html`
-- `compositing/overflow/grandchild-composited-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-sticky-element-perspective-child-layer.html`
-- `compositing/overflow/ancestor-with-clip-path.html`
-- `compositing/overflow/iframe-nested-scroll-children.html`
-- `compositing/overflow/remove-overflow-crash2.html`
-- `compositing/overflow/composited-nested-sticky-top.html`
-- `compositing/overflow/composited-nested-sticky-table.html`
-- `compositing/overflow/siblings-with-border-radius-ancestor.html`
-- `compositing/overflow/composited-sticky-element-in-composited-ancestor-with-content-offset.html`
-- `compositing/overflow/transform-in-empty-container.html`
-- `compositing/overflow/reflected-overlay-scrollbars-should-appear-without-compositing.html`
-- `compositing/overflow/border-radius-on-squashed-layers.html`
-- `compositing/overflow/siblings-composited-with-border-radius-ancestor-one-clipped.html`
-- `compositing/overflow/relpos-under-abspos-overflow-hidden-opacity.html`
-- `compositing/overflow/do-not-assert-on-invisible-composited-layers.html`
-- `compositing/overflow/do-not-repaint-if-scrolling-composited-layers.html`
-- `compositing/overflow/nested-render-surfaces-with-rotation.html`
-- `compositing/overflow/descendant-with-clip-path.html`
-- `compositing/overflow/content-gains-scrollbars.html`
-- `compositing/overflow/escape-clip-and-paint-before-clip-parent.html`
-- `compositing/overflow/scrollbars-with-clipped-owner.html`
-- `compositing/overflow/fixed-pos-escape-clip-and-apply-noncomposited-clip.html`
-- `compositing/overflow/overflow-scaled-descendant-overlapping.html`
-- `compositing/overflow/empty-composited-child-of-border-radius-ancestor.html`
-- `compositing/overflow/overflow-scroll-with-negative-offset-translucent-outline.html`
-- `compositing/overflow/composited-sticky-element.html`
-- `compositing/overflow/border-radius-on-grandparent-composited-grandchild.html`
-- `compositing/overflow/accelerated-overflow-scroll-should-not-affect-perspective.html`
-- `compositing/overflow/fixed-position-ancestor-clip.html`
-- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-absolute.html`
-- `compositing/overflow/composited-sticky-element-stacking-context.html`
-- `compositing/overflow/zero-size-overflow.html`
-- `compositing/overflow/overflow-scrollbar-gutter-layers.html`
-- `compositing/overflow/reparented-overlay-scrollbars-should-respect-ancestor-clip.html`
-- `compositing/overflow/iframe-scroll-children.html`
-- `compositing/overflow/do-not-crash-when-checking-frame-view-is-scrollable.html`
-- `compositing/overflow/fixed-pos-escape-clip-having-non-stacking-context-clipping-container.html`
-- `compositing/overflow/border-radius-outside-bounds-of-compositing-ancestor.html`
-- `compositing/overflow/overflow-clip-with-accelerated-scrolling-ancestor.html`
-- `compositing/overflow/composited-sticky-element-enclosing-layers.html`
-- `compositing/overflow/overflow-scroll-background-opaque-to-transparent.html`
-- `compositing/overflow/scrollbar-layer-placement.html`
-- `compositing/overflow/resize-painting.html`
-- `compositing/overflow/overflow-scroll-background-transparent-to-opaque.html`
-- `compositing/overflow/overflow-scroll-content-fractional-offset.html`
-- `compositing/overflow/overflow-scroll-background-fractional-offset.html`
-- `compositing/overflow/overflow-scroll-with-local-background.html`
-- `compositing/overflow/fractional-sized-scrolling-layer.html`
-- `compositing/overflow/local-attachment-border-radius-styles-with-composited-child.html`
-- `compositing/overflow/composited-nested-sticky-left.html`
-- `compositing/overflow/image-load-overflow-scrollbars.html`
-- `compositing/overflow/theme-affects-visual-overflow.html`
-- `compositing/overflow/overflow-hidden-canvas-layer.html`
-- `compositing/overflow/overflow-scroll-with-local-image-background.html`
-- `compositing/overflow/reparented-unclipped-overlay-scrollbars-with-offset-from-renderer.html`
-- `compositing/overflow/border-radius-on-parent-composited-grandchild.html`
-- `compositing/overflow/textarea-scroll-touch.html`
-- `compositing/overflow/scroller-with-border-radius.html`
-- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-fixed.html`
-- `compositing/overflow/border-radius-composited-subframe.html`
-- `compositing/overflow/transform-should-update-absolute-clip-rects.html`
-- `compositing/overflow/rotate-clip.html`
-- `compositing/overflow/repaint-after-losing-scrollbars.html`
-- `compositing/overflow/mask-with-filter.html`
-- `compositing/overflow/clipping-ancestor-with-accelerated-scrolling-ancestor.html`
-- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child-positioned.html`
-- `compositing/overflow/update-widget-positions-on-nested-frames-and-scrollers.html`
 - `compositing/overflow/reflected-overlay-scrollbars-should-respect-ancestor-clip.html`
-- `compositing/overflow/composited-scroller-can-be-normal-flow.html`
-- `compositing/overflow/clip-escaping-reverse-order-should-not-crash.html`
-- `compositing/overflow/composited-nested-sticky-deep.html`
-- `compositing/overflow/accelerated-scrolling-with-clip-path.html`
-- `compositing/overflow/do-not-crash-use-after-free-update-widget-positions.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-reference.html`
 - `compositing/overflow/do-not-paint-outline-into-composited-scrolling-contents.html`
-- `compositing/overflow/nested-border-radius-clipping.html`
-- `compositing/overflow/clip-parent-reset.html`
-- `compositing/overflow/scroll-parent-with-non-stacking-context-composited-ancestor.html`
-- `compositing/overflow/non-reparented-overlay-scrollbars.html`
-- `compositing/overflow/nested-render-surfaces.html`
-- `compositing/overflow/border-radius-on-two-ancestors-composited-grandchild.html`
+- `compositing/overflow/content-loses-scrollbars.html`
 - `compositing/overflow/overflow-with-negative-z-index-child.html`
-- `compositing/overflow/nested-vertical-rl-overflow.html`
-- `compositing/overflow/fixed-element-escape-fixed-overflow-clip.html`
-- `compositing/overflow/tiled-mask.html`
-- `compositing/overflow/body-switch-composited-scrolling.html`
-- `compositing/overflow/handle-non-ancestor-clip-parent.html`
-- `compositing/overflow/overflow-scroll-with-local-background-and-child.html`
-- `compositing/overflow/composited-layer-under-border-radius-under-composited-layer.html`
-- `compositing/overflow/ancestor-overflow.html`
-- `compositing/overflow/nested-overflow-clip.html`
-- `compositing/overflow/overflow-compositing-descendant.html`
-- `compositing/overflow/non-composited-scroll-inside-composited-fixed-position.html`
-- `compositing/overflow/rotate-then-clip-effect-interleave.html`
-- `compositing/overflow/scrolling-content-clip-to-viewport.html`
+- `compositing/overflow/reparented-unclipped-overlay-scrollbars-with-offset-from-renderer.html`
+- `compositing/overflow/composited-sticky-element-perspective-child-layer.html`
+- `compositing/overflow/siblings-with-border-radius-ancestor.html`
+- `compositing/overflow/composited-scroll-overlap-test.html`
 - `compositing/overflow/nested-frame-overflow-crash.html`
+- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child.html`
+- `compositing/overflow/overflow-scroll-with-local-image-background.html`
+- `compositing/overflow/relpos-under-abspos-border-radius.html`
+- `compositing/overflow/fractional-sized-scrolling-layer.html`
+- `compositing/overflow/clip-escaping-reverse-order-should-not-crash.html`
+- `compositing/overflow/grandchild-with-border-radius-ancestor.html`
+- `compositing/overflow/nested-scrolling.html`
+- `compositing/overflow/paint-neg-z-order-descendants-into-scrolling-contents-layer.html`
+- `compositing/overflow/overflow-scaled-descendant-overlapping.html`
+- `compositing/overflow/handle-non-ancestor-clip-parent.html`
+- `compositing/overflow/scrolling-content-clip-to-viewport.html`
+- `compositing/overflow/non-composited-scroll-inside-composited-fixed-position.html`
+- `compositing/overflow/non-reparented-overlay-scrollbars.html`
+- `compositing/overflow/rotate-clip.html`
+- `compositing/overflow/ancestor-overflow.html`
+- `compositing/overflow/scroll-parent-with-non-stacking-context-composited-ancestor.html`
+- `compositing/overflow/surface-over-composited-offscreen.html`
+- `compositing/overflow/overflow-clip-with-accelerated-scrolling-ancestor.html`
+- `compositing/overflow/transform-should-update-container-overflow.html`
+- `compositing/overflow/escape-clip-to-scroll-sibling-should-not-crash.html`
+- `compositing/overflow/overflow-scroll-background-fractional-offset.html`
+- `compositing/overflow/empty-composited-child-of-border-radius-ancestor.html`
+- `compositing/overflow/nested-border-radius-clipping.html`
+- `compositing/overflow/body-switch-composited-scrolling.html`
+- `compositing/overflow/resize-painting.html`
+- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-fixed.html`
+- `compositing/overflow/repaint-after-losing-scrollbars.html`
+- `compositing/overflow/border-radius-on-squashed-layers.html`
+- `compositing/overflow/overflow-hidden-canvas-layer.html`
+- `compositing/overflow/mixed-composited-nested-sticky.html`
+- `compositing/overflow/textarea-scroll-touch.html`
+- `compositing/overflow/border-radius-on-two-ancestors-composited-grandchild.html`
+- `compositing/overflow/nested-vertical-rl-overflow.html`
+- `compositing/overflow/border-radius-composited-subframe.html`
+- `compositing/overflow/border-radius-clip-subpixel-accumulation.html`
+- `compositing/overflow/overflow-scroll-background-transparent-to-opaque.html`
+- `compositing/overflow/universal-accelerated-overflow-scroll.html`
+- `compositing/overflow/composited-nested-sticky-deep.html`
+- `compositing/overflow/escape-clip-and-paint-before-clip-parent.html`
+- `compositing/overflow/rtl-overflow.html`
+- `compositing/overflow/fixed-pos-escape-clip-and-apply-noncomposited-clip.html`
+- `compositing/overflow/ancestor-with-clip-path.html`
+- `compositing/overflow/relpos-under-abspos-overflow-hidden-opacity.html`
+- `compositing/overflow/clip-rotate-opacity-fixed.html`
+- `compositing/overflow/zero-size-overflow.html`
+- `compositing/overflow/fixed-element-in-isolated-composited-ancestor.html`
+- `compositing/overflow/get-transform-from-non-box-container.html`
+- `compositing/overflow/descendant-with-clip-path.html`
+- `compositing/overflow/non-composited-sticky-element-in-main-thread-scrolled-composited-ancestor.html`
+- `compositing/overflow/fixed-pos-escape-clip-having-non-stacking-context-clipping-container.html`
+- `compositing/overflow/scroller-with-border-radius.html`
+- `compositing/overflow/nested-render-surfaces-with-rotation.html`
+- `compositing/overflow/rotate-then-clip.html`
+- `compositing/overflow/siblings-composited-with-border-radius-ancestor.html`
+- `compositing/overflow/scroll-ancestor-update.html`
+- `compositing/overflow/composited-sticky-element-with-non-integer-relative-position-to-container.html`
+- `compositing/overflow/composited-layer-under-border-radius-under-composited-layer.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-path-text.html`
+- `compositing/overflow/accelerated-overflow-scroll-should-not-affect-perspective.html`
+- `compositing/overflow/overflow-scroll.html`
+- `compositing/overflow/overlap-testing-ancestor-scroller-high-dpi.html`
+- `compositing/overflow/composited-sticky-overflow-border.html`
+- `compositing/overflow/mask-with-filter.html`
+- `compositing/overflow/border-radius-on-parent-composited-grandchild.html`
+- `compositing/overflow/do-not-assert-on-invisible-composited-layers.html`
+- `compositing/overflow/grandchild-composited-with-border-radius-ancestor.html`
+- `compositing/overflow/border-radius-on-grandparent-composited-grandchild.html`
+- `compositing/overflow/border-radius-above-composited-subframe.html`
+- `compositing/overflow/transform-should-update-absolute-clip-rects.html`
+- `compositing/overflow/composited-scroller-can-be-normal-flow.html`
+- `compositing/overflow/tiled-mask.html`
+- `compositing/overflow/scrollbar-layer-placement-negative-z-index-child-positioned.html`
+- `compositing/overflow/reparented-scrollbars-non-sc-anc.html`
+- `compositing/overflow/parent-overflow.html`
+- `compositing/overflow/remove-overflow-crash2.html`
+- `compositing/overflow/theme-affects-visual-overflow.html`
+- `compositing/overflow/composited-sticky-element-stacking-context.html`
+- `compositing/overflow/overflow-auto-with-touch-toggle.html`
+- `compositing/overflow/reparented-overlay-scrollbars-should-respect-ancestor-clip.html`
+- `compositing/overflow/border-radius-styles-with-composited-child.html`
+- `compositing/overflow/do-not-repaint-if-scrolling-composited-layers.html`
+- `compositing/overflow/scrollbar-painting.html`
+- `compositing/overflow/nested-render-surfaces.html`
+- `compositing/overflow/overflow-scroll-with-local-background-and-child.html`
+- `compositing/overflow/fixed-position-ancestor-clip.html`
+- `compositing/overflow/overflow-compositing-descendant.html`
+- `compositing/overflow/ancestor-overflow-layer-of-sticky-child-of-compositing-container.html`
+- `compositing/overflow/overflow-scroll-background-opaque-to-transparent.html`
+- `compositing/overflow/scroll-children-do-not-paint-comp-scroll-phase.html`
+- `compositing/overflow/composited-sticky-element.html`
 - `compositing/overflow/composited-scroll-background-obscured.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change.html`
-- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-002.html`
-- `external/wpt/css/css-position/crashtests/top-layer-dialog-crash.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-2.html`
-- `external/wpt/css/css-position/crashtests/content-visibility-abspos-continuations-crash.html`
-- `external/wpt/css/css-position/crashtests/dynamic-fixed-in-nested-absolutes-crash.html`
-- `external/wpt/css/css-position/crashtests/top-layer-slot-remove-crash.html`
-- `external/wpt/css/css-position/crashtests/scroll-tree-parent-construction.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-002.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-3.html`
-- `external/wpt/css/css-position/crashtests/sticky-in-transform-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-001.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-003.html`
-- `external/wpt/css/css-position/crashtests/abspos-move-removes-scrollbar.html`
-- `external/wpt/css/css-position/crashtests/position-absolute-crash-014.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-delete-continuations-001.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-001.html`
-- `external/wpt/css/css-position/crashtests/sticky-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/crashtests/dynamic-change-inset-svg-text-subtree.html`
-- `external/wpt/css/css-position/crashtests/top-layer-slot-adopt-crash.html`
-- `external/wpt/css/css-position/crashtests/inline-containing-block-crash.html`
-- `external/wpt/css/css-position/crashtests/nested-scroll-in-activating-scroll-container.html`
-- `external/wpt/css/css-position/position-relative-006.html`
-- `external/wpt/css/css-position/animations/position-interpolation.html`
-- `external/wpt/css/css-position/animations/left-interpolation.html`
-- `external/wpt/css/css-position/animations/right-interpolation.html`
-- `external/wpt/css/css-position/animations/top-interpolation.html`
-- `external/wpt/css/css-position/animations/left-composition.html`
-- `external/wpt/css/css-position/animations/bottom-interpolation.html`
-- `external/wpt/css/css-position/animations/right-composition.html`
-- `external/wpt/css/css-position/animations/top-composition.html`
-- `external/wpt/css/css-position/animations/bottom-composition.html`
-- `external/wpt/css/css-position/position-absolute-root-element-grid.html`
-- `external/wpt/css/css-position/position-relative-dynamic-percentage-inset-auto-height.html`
-- `external/wpt/css/css-position/position-fixed-root-element-grid.html`
-- `external/wpt/css/css-position/position-relative-010.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-dynamic.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-containing-block.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-005.html`
-- `external/wpt/css/css-position/position-sticky-dynamic-ancestor-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-007b.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-008.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-dialog.html`
-- `external/wpt/css/css-position/overlay/overlay-computed.html`
-- `external/wpt/css/css-position/overlay/overlay-valid.html`
-- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal.html`
-- `external/wpt/css/css-position/overlay/overlay-transition.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-in-rendering.html`
-- `external/wpt/css/css-position/overlay/backdrop-outside-top-layer.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-finished.html`
-- `external/wpt/css/css-position/overlay/overlay-invalid.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-out-rendering.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-property.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-backdrop-entry.html`
-- `external/wpt/css/css-position/overlay/overlay-button-appearance.html`
-- `external/wpt/css/css-position/overlay/animation/overlay-interpolation.html`
-- `external/wpt/css/css-position/overlay/overlay-transition-backdrop.html`
-- `external/wpt/css/css-position/overlay/overlay-popover-backdrop-crash.html`
-- `external/wpt/css/css-position/overlay/overlay-user-agent-rules.html`
-- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal-in-svg-crash.html`
-- `external/wpt/css/css-position/multicol/vlr-rtl-ltr-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vlr-ltr-ltr-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vrl-rtl-ltr-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vlr-rtl-rtl-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vrl-ltr-ltr-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vrl-ltr-rtl-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/vrl-rtl-rtl-in-multicols.html`
-- `external/wpt/css/css-position/multicol/vlr-ltr-rtl-in-multicols.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-rtl-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-ltr-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-ltr-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-rtl-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-rtl-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-rtl-in-multicol.html`
-- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-ltr-in-multicol.tentative.html`
-- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-ltr-in-multicol.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-overflow-002.html`
-- `external/wpt/css/css-position/containing-block-change-scrollframe.html`
-- `external/wpt/css/css-position/position-relative-empty-inline.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-008.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-ltr.html`
-- `external/wpt/css/css-position/static-position/block-level-absolute-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/vrl-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-013.html`
-- `external/wpt/css/css-position/static-position/static-position-through-absolute-in-inline-containing-block.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-ltr.html`
-- `external/wpt/css/css-position/static-position/vrl-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/htb-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-009.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-001.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-005.html`
-- `external/wpt/css/css-position/static-position/vrl-ltr-ltr.html`
-- `external/wpt/css/css-position/static-position/htb-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-ltr.html`
-- `external/wpt/css/css-position/static-position/inline-containing-block-with-border.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-left-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-011.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-007.html`
-- `external/wpt/css/css-position/static-position/htb-ltr-ltr.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-010.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-004.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-rtl.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-rtl.html`
-- `external/wpt/css/css-position/static-position/vrl-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-012.html`
-- `external/wpt/css/css-position/static-position/vlr-rtl-rtl.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-ltr.html`
-- `external/wpt/css/css-position/static-position/vlr-rtl-ltr.tentative.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-006.html`
-- `external/wpt/css/css-position/static-position/vlr-ltr-ltr.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-ltr.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-003.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-rtl.html`
-- `external/wpt/css/css-position/static-position/htb-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-rtl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change-vertical-rl.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-002.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-014.html`
-- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change.html`
-- `external/wpt/css/css-position/static-position/vlr-ltr-rtl.tentative.html`
-- `external/wpt/css/css-position/parsing/top-invalid.html`
-- `external/wpt/css/css-position/parsing/top-valid.html`
-- `external/wpt/css/css-position/parsing/position-invalid.html`
-- `external/wpt/css/css-position/parsing/inset-invalid.html`
+- `compositing/overflow/overflow-scroll-with-local-background.html`
+- `compositing/overflow/overflow-scroll-with-negative-offset-translucent-outline.html`
+- `compositing/overflow/scaled-mask.html`
+- `compositing/overflow/overflow-scroll-content-fractional-offset.html`
+- `compositing/overflow/composited-sticky-element-in-composited-ancestor-with-content-offset.html`
+- `compositing/overflow/mask-with-small-content-rect.html`
+- `compositing/overflow/clipping-ancestor-with-accelerated-scrolling-ancestor.html`
+- `compositing/overflow/scrollbar-layer-placement.html`
+- `compositing/overflow/do-not-crash-use-after-free-update-widget-positions.html`
+- `compositing/overflow/nested-render-surfaces-with-intervening-clip.html`
+- `compositing/overflow/composited-sticky-element-enclosing-layers.html`
+- `compositing/overflow/image-load-overflow-scrollbars.html`
+- `compositing/overflow/rotate-then-clip-effect-interleave.html`
+- `compositing/overflow/clip-content-under-overflow-controls.html`
+- `compositing/overflow/overflow-positioning.html`
+- `compositing/overflow/clip-descendents.html`
+- `compositing/overflow/nested-overflow-clip.html`
+- `compositing/overflow/composited-sticky-overflow-padding.html`
+- `compositing/overflow/scrolling-content-layer-should-not-be-clipped.html`
+- `compositing/overflow/fixed-element-escape-fixed-overflow-clip.html`
+- `compositing/overflow/clip-parent-reset.html`
+- `compositing/overflow/iframe-inside-overflow-clipping.html`
+- `compositing/overflow/siblings-composited-with-border-radius-ancestor-one-clipped.html`
+- `compositing/overflow/transform-in-empty-container.html`
+- `compositing/overflow/scroll-neg-z-index-and-composited-child.html`
+- `compositing/overflow/scrollbars-with-clipped-owner.html`
+- `compositing/overflow/rotate-then-clip-z-order-interleave.html`
+- `compositing/overflow/content-gains-scrollbars.html`
+- `compositing/overflow/composited-scroll-with-fractional-translation.html`
+- `compositing/overflow/clip-parent-of-non-scrolled.html`
+- `compositing/overflow/local-attachment-border-radius-styles-with-composited-child.html`
+- `compositing/overflow/iframe-scroll-children.html`
+- `compositing/overflow/overflow-scrollbar-gutter-layers.html`
+- `compositing/overflow/border-radius-outside-bounds-of-compositing-ancestor.html`
+- `compositing/overflow/iframe-nested-scroll-children.html`
+- `compositing/overflow/overflow-scrollbar-layers.html`
+- `compositing/overflow/mixed-composited-nested-sticky-overflow-scroller.html`
+- `compositing/overflow/composited-sticky-element-enclosing-layers-stacking-context.html`
+- `compositing/overflow/reflected-overlay-scrollbars-should-appear-without-compositing.html`
+- `compositing/overflow/clip-parent-across-transform-boundary.html`
+- `compositing/overflow/overlap-testing-rect-with-scrolled-non-scrollable-root-layer-absolute.html`
+- `compositing/overflow/update-widget-positions-on-nested-frames-and-scrollers.html`
+- `compositing/overflow/composited-nested-sticky-top.html`
+- `compositing/overflow/do-not-crash-when-checking-frame-view-is-scrollable.html`
+- `compositing/overflow/absolute-element-in-isolated-composited-ancestor.html`
+- `compositing/overflow/accelerated-scrolling-with-clip-path.html`
+- `compositing/overflow/composited-nested-sticky-left.html`
+- `compositing/overflow/composited-nested-sticky-table.html`
+- `external/wpt/css/css-position/position-absolute-margin-auto-001.html`
 - `external/wpt/css/css-position/parsing/left-valid.html`
-- `external/wpt/css/css-position/parsing/bottom-computed.html`
+- `external/wpt/css/css-position/parsing/right-invalid.html`
+- `external/wpt/css/css-position/parsing/left-computed.html`
+- `external/wpt/css/css-position/parsing/position-valid.html`
 - `external/wpt/css/css-position/parsing/z-index-valid.html`
+- `external/wpt/css/css-position/parsing/position-computed.html`
+- `external/wpt/css/css-position/parsing/top-computed.html`
+- `external/wpt/css/css-position/parsing/inset-invalid.html`
+- `external/wpt/css/css-position/parsing/bottom-invalid.html`
 - `external/wpt/css/css-position/parsing/right-valid.html`
+- `external/wpt/css/css-position/parsing/top-valid.html`
+- `external/wpt/css/css-position/parsing/inset-computed.html`
+- `external/wpt/css/css-position/parsing/bottom-computed.html`
+- `external/wpt/css/css-position/parsing/position-invalid.html`
+- `external/wpt/css/css-position/parsing/inset-valid.html`
+- `external/wpt/css/css-position/parsing/z-index-computed.html`
+- `external/wpt/css/css-position/parsing/top-invalid.html`
+- `external/wpt/css/css-position/parsing/right-computed.html`
+- `external/wpt/css/css-position/parsing/bottom-valid.html`
 - `external/wpt/css/css-position/parsing/left-invalid.html`
 - `external/wpt/css/css-position/parsing/z-index-invalid.html`
 - `external/wpt/css/css-position/parsing/z-index-positioned-computed.html`
-- `external/wpt/css/css-position/parsing/left-computed.html`
-- `external/wpt/css/css-position/parsing/inset-valid.html`
-- `external/wpt/css/css-position/parsing/position-valid.html`
-- `external/wpt/css/css-position/parsing/inset-computed.html`
-- `external/wpt/css/css-position/parsing/z-index-computed.html`
-- `external/wpt/css/css-position/parsing/bottom-invalid.html`
-- `external/wpt/css/css-position/parsing/position-computed.html`
-- `external/wpt/css/css-position/parsing/top-computed.html`
-- `external/wpt/css/css-position/parsing/bottom-valid.html`
-- `external/wpt/css/css-position/parsing/right-computed.html`
-- `external/wpt/css/css-position/parsing/right-invalid.html`
-- `external/wpt/css/css-position/position-relative-011.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-change-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-root-scroller.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-rtl.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling.html`
-- `external/wpt/css/css-position/sticky/position-sticky-ib-split-execcommand-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-thead-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-details-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-grid.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-input-box-gets-focused-after-scroll.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scroll-with-clip-and-abspos.html`
-- `external/wpt/css/css-position/sticky/position-sticky-hyperlink.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-used-values.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-ib-split-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-overflow.html`
-- `external/wpt/css/css-position/sticky/position-sticky-get-bounding-client-rect.html`
-- `external/wpt/css/css-position/sticky/position-sticky-padding-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic-axis-change-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-on-minimum-scale.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-inflow-position.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flex-item-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-overflow-padding.html`
+- `external/wpt/css/css-position/overlay/overlay-computed.html`
+- `external/wpt/css/css-position/overlay/animation/overlay-interpolation.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-backdrop-entry.html`
+- `external/wpt/css/css-position/overlay/overlay-popover-backdrop-crash.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-out-rendering.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-in-rendering.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-finished.html`
+- `external/wpt/css/css-position/overlay/backdrop-outside-top-layer.html`
+- `external/wpt/css/css-position/overlay/overlay-user-agent-rules.html`
+- `external/wpt/css/css-position/overlay/overlay-button-appearance.html`
+- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal-in-svg-crash.html`
+- `external/wpt/css/css-position/overlay/overlay-invalid.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-backdrop.html`
+- `external/wpt/css/css-position/overlay/overlay-valid.html`
+- `external/wpt/css/css-position/overlay/author-overlay-top-layer-removal.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-property.html`
+- `external/wpt/css/css-position/overlay/overlay-transition.html`
+- `external/wpt/css/css-position/overlay/overlay-transition-dialog.html`
+- `external/wpt/css/css-position/animations/position-interpolation.html`
+- `external/wpt/css/css-position/animations/top-composition.html`
+- `external/wpt/css/css-position/animations/top-interpolation.html`
+- `external/wpt/css/css-position/animations/bottom-composition.html`
+- `external/wpt/css/css-position/animations/right-interpolation.html`
+- `external/wpt/css/css-position/animations/left-composition.html`
+- `external/wpt/css/css-position/animations/left-interpolation.html`
+- `external/wpt/css/css-position/animations/bottom-interpolation.html`
+- `external/wpt/css/css-position/animations/right-composition.html`
+- `external/wpt/css/css-position/crashtests/top-layer-slot-adopt-crash.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-2.html`
+- `external/wpt/css/css-position/crashtests/dynamic-fixed-in-nested-absolutes-crash.html`
+- `external/wpt/css/css-position/crashtests/sticky-in-transform-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/content-visibility-abspos-continuations-crash.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change-3.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-crash.html`
+- `external/wpt/css/css-position/crashtests/abspos-move-removes-scrollbar.html`
+- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-001.html`
+- `external/wpt/css/css-position/crashtests/position-fixed-in-activating-iframe-002.html`
+- `external/wpt/css/css-position/crashtests/top-layer-slot-remove-crash.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-003.html`
+- `external/wpt/css/css-position/crashtests/sticky-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-001.html`
+- `external/wpt/css/css-position/crashtests/top-layer-dialog-crash.html`
+- `external/wpt/css/css-position/crashtests/scroll-tree-parent-construction.html`
+- `external/wpt/css/css-position/crashtests/position-absolute-crash-014.html`
+- `external/wpt/css/css-position/crashtests/nested-scroll-in-activating-scroll-container.html`
+- `external/wpt/css/css-position/crashtests/dynamic-change-inset-svg-text-subtree.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-delete-continuations-001.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-002.html`
+- `external/wpt/css/css-position/crashtests/inline-containing-block-dynamic-change.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-004.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-containing-block-with-border.html`
+- `external/wpt/css/css-position/static-position/htb-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-014.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-012.html`
+- `external/wpt/css/css-position/static-position/vrl-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/vrl-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-htb-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-ltr.html`
+- `external/wpt/css/css-position/static-position/htb-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-005.html`
+- `external/wpt/css/css-position/static-position/vrl-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/static-position-through-absolute-in-inline-containing-block.html`
+- `external/wpt/css/css-position/static-position/vrl-rtl-ltr.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-013.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-007.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-rtl.html`
+- `external/wpt/css/css-position/static-position/vlr-rtl-rtl.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-slr-ltr.html`
+- `external/wpt/css/css-position/static-position/block-level-absolute-after-static-position-change.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-008.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vrl-rtl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-002.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-009.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-top-after-static-position-change-vertical-rl.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-001.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-vlr-ltr.html`
+- `external/wpt/css/css-position/static-position/htb-rtl-ltr.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-003.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-006.html`
+- `external/wpt/css/css-position/static-position/vlr-rtl-ltr.tentative.html`
+- `external/wpt/css/css-position/static-position/top-layer-box-uses-icb-srl-ltr.html`
+- `external/wpt/css/css-position/static-position/vlr-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-010.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-in-block-level-context-011.html`
+- `external/wpt/css/css-position/static-position/htb-ltr-ltr.html`
+- `external/wpt/css/css-position/static-position/vlr-ltr-rtl.tentative.html`
+- `external/wpt/css/css-position/static-position/inline-level-absolute-left-after-static-position-change.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-rtl-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-ltr-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-ltr-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-ltr-rtl-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-rtl-in-multicol.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-rtl-ltr-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vlr-rtl-ltr-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/static-position/vrl-ltr-rtl-in-multicol.tentative.html`
+- `external/wpt/css/css-position/multicol/vrl-rtl-ltr-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vlr-rtl-ltr-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vlr-ltr-ltr-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vrl-ltr-ltr-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vrl-rtl-rtl-in-multicols.html`
+- `external/wpt/css/css-position/multicol/vlr-ltr-rtl-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vrl-ltr-rtl-in-multicols.tentative.html`
+- `external/wpt/css/css-position/multicol/vlr-rtl-rtl-in-multicols.html`
 - `external/wpt/css/css-position/sticky/position-sticky-scroll-offset-clamp-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-007.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-print.html`
-- `external/wpt/css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html`
-- `external/wpt/css/css-position/sticky/position-sticky-overflow-clip-container.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-in-fixed-container.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-tfoot-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-large-top-2.tentative.html`
-- `external/wpt/css/css-position/sticky/position-sticky-flexbox.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-top.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-right.html`
-- `external/wpt/css/css-position/sticky/position-sticky-large-top.tentative.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-parsing.html`
-- `external/wpt/css/css-position/sticky/position-sticky-float-clearance-dynamic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-001.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-tr-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-basic.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-table.html`
-- `external/wpt/css/css-position/sticky/position-sticky-nested-thead-th.html`
-- `external/wpt/css/css-position/sticky/position-sticky-column-reverse-flex.html`
-- `external/wpt/css/css-position/sticky/position-sticky-overflow-hidden.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-th-bottom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor.html`
-- `external/wpt/css/css-position/sticky/sticky-continuation-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom.html`
-- `external/wpt/css/css-position/sticky/sticky-after-input.html`
-- `external/wpt/css/css-position/sticky/position-sticky-rendering.html`
-- `external/wpt/css/css-position/sticky/position-sticky-right-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-right-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-iframe.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-parts.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fractional-offset.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-001-print.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-and-right-overconstrained.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-transforms-translate.html`
-- `external/wpt/css/css-position/sticky/position-sticky-margins.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-005.html`
-- `external/wpt/css/css-position/sticky/position-sticky-stacking-context.html`
-- `external/wpt/css/css-position/sticky/position-sticky-continuation-crash.html`
-- `external/wpt/css/css-position/sticky/position-sticky-contained-by-display-table.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-td-subpixel-zoom.html`
-- `external/wpt/css/css-position/sticky/position-sticky-transforms.html`
-- `external/wpt/css/css-position/sticky/position-sticky-padding-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-left.html`
 - `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-stacking-context-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-overconstrained.html`
-- `external/wpt/css/css-position/sticky/position-sticky-left-002.html`
-- `external/wpt/css/css-position/sticky/position-sticky-single-axis-nested.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-006.html`
-- `external/wpt/css/css-position/sticky/position-sticky-writing-modes.html`
-- `external/wpt/css/css-position/sticky/position-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-top-004.html`
-- `external/wpt/css/css-position/sticky/position-sticky-table-pixel-rounding.html`
-- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-003.html`
-- `external/wpt/css/css-position/sticky/position-sticky-offset-top-left.html`
-- `external/wpt/css/css-position/sticky/position-sticky-bottom-006.html`
 - `external/wpt/css/css-position/sticky/position-sticky-bottom-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-input-box-gets-focused-after-scroll.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic-axis-change-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-dynamic.html`
+- `external/wpt/css/css-position/sticky/position-sticky-continuation-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-overflow.html`
+- `external/wpt/css/css-position/sticky/position-sticky-padding-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flexbox.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-hyperlink.html`
+- `external/wpt/css/css-position/sticky/position-sticky-rtl.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-padding-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-stacking-context-002.html`
 - `external/wpt/css/css-position/sticky/position-sticky-block-in-sticky-inline.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scroll-reposition.html`
-- `external/wpt/css/css-position/sticky/position-sticky-scrollIntoView.html`
 - `external/wpt/css/css-position/sticky/position-sticky-flex-item-001.html`
-- `external/wpt/css/css-position/sticky/position-sticky-child-multicolumn.html`
+- `external/wpt/css/css-position/sticky/position-sticky-writing-modes.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-overflow-padding.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-table.html`
+- `external/wpt/css/css-position/sticky/position-sticky-get-bounding-client-rect.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrollIntoView.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-006.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-001.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-007.html`
+- `external/wpt/css/css-position/sticky/position-sticky-ib-split-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-overflow-clip-container.html`
+- `external/wpt/css/css-position/sticky/position-sticky-column-reverse-flex.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling.html`
+- `external/wpt/css/css-position/sticky/position-sticky-parsing.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-pixel-rounding.html`
+- `external/wpt/css/css-position/sticky/position-sticky-flex-item-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-001-print.html`
+- `external/wpt/css/css-position/sticky/position-sticky-right-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-top-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scrolled-remove-sibling-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-tr-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-rendering.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-004.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-and-bottom-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-root-scroller.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-006.html`
+- `external/wpt/css/css-position/sticky/position-sticky-ib-split-execcommand-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-inflow-position.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-basic.html`
+- `external/wpt/css/css-position/sticky/sticky-continuation-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-large-top.tentative.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-transforms.html`
+- `external/wpt/css/css-position/sticky/position-sticky-transforms-translate.html`
+- `external/wpt/css/css-position/sticky/position-sticky-in-fixed-container.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fractional-offset.html`
 - `external/wpt/css/css-position/sticky/position-sticky-table-tr-top.html`
-- `external/wpt/css/css-position/position-absolute-center-007.html`
-- `external/wpt/css/css-position/position-absolute-center-002.html`
-- `external/wpt/css/css-position/position-fixed-scroll-overlap.html`
-- `external/wpt/css/css-position/absolute-pos-box-inside-fixed-pos-box-with-changing-height.html`
-- `external/wpt/css/css-position/position-change-after-display-change.html`
-- `external/wpt/css/css-position/nested-inline-abspos-child.html`
-- `external/wpt/css/css-position/box-insets-top-right-bottom-left.html`
-- `external/wpt/css/css-position/position-fixed-dynamic-containing-block.html`
-- `external/wpt/css/css-position/position-absolute-margin-auto-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-margin-top.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-004.html`
-- `external/wpt/css/css-position/position-relative-008.html`
-- `external/wpt/css/css-position/position-relative-table-tr-top-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-flex.html`
-- `external/wpt/css/css-position/position-relative-table-thead-top-absolute-child.html`
-- `external/wpt/css/css-position/position-relative-table-td-left.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-formatting-context.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-002.html`
-- `external/wpt/css/css-position/position-relative-003.html`
-- `external/wpt/css/css-position/position-relative-002.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-007.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-left.html`
-- `external/wpt/css/css-position/nested-inline-abspos-child-with-siblings.html`
-- `external/wpt/css/css-position/position-absolute-center-004.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position.html`
-- `external/wpt/css/css-position/position-absolute-scrollable-overflow-001.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-006.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-007a.html`
-- `external/wpt/css/css-position/backdrop-inherit-rendered.html`
-- `external/wpt/css/css-position/position-absolute-scrollable-overflow-zero.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-crash.html`
-- `external/wpt/css/css-position/position-absolute-table-001.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-001.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-other.html`
-- `external/wpt/css/css-position/position-change-in-nested-containing-blocks.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-left-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-fieldset.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-004.html`
-- `external/wpt/css/css-position/position-absolute-replaced-intrinsic-size.tentative.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-012.html`
-- `external/wpt/css/css-position/position-relative-004.html`
-- `external/wpt/css/css-position/position-absolute-percentage-height.html`
-- `external/wpt/css/css-position/position-relative-009.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-012.html`
-- `external/wpt/css/css-position/position-relative-table-thead-left-absolute-child.html`
-- `external/wpt/css/css-position/position-relative-float-clearance-dynamic.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-003.html`
-- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed-z-order.html`
-- `external/wpt/css/css-position/position-absolute-multicol-001.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-margin-auto-001.html`
-- `external/wpt/css/css-position/z-index-blend-will-change-overlapping-layers.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-button.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-004.html`
-- `external/wpt/css/css-position/position-relative-aspect-ratio-002.html`
-- `external/wpt/css/css-position/block-axis-constraint-changes-for-out-of-flow-box.html`
-- `external/wpt/css/css-position/containing-block-change-button.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-003.html`
-- `external/wpt/css/css-position/hypothetical-box-scroll-parent.html`
-- `external/wpt/css/css-position/position-absolute-iframe-print-001.sub.html`
-- `external/wpt/css/css-position/position-absolute-root-element-dynamic-height.html`
-- `external/wpt/css/css-position/position-relative-013.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-inline.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-top.html`
-- `external/wpt/css/css-position/nested-positions-crash.html`
-- `external/wpt/css/css-position/replaced-object-backdrop.html`
-- `external/wpt/css/css-position/position-fixed-at-bottom-right-on-viewport.html`
-- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-fit-content.html`
-- `external/wpt/css/css-position/position-change-after-width-change.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-010.html`
-- `external/wpt/css/css-position/position-relative-table-tr-left-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-center-001.html`
-- `external/wpt/css/css-position/position-relative-table-thead-top.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-003.html`
-- `external/wpt/css/css-position/fixed-z-index-blend.html`
-- `external/wpt/css/css-position/position-absolute-replaced-with-display-table.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-009.html`
-- `external/wpt/css/css-position/position-absolute-large-negative-inset.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-001.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-002.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-013.html`
-- `external/wpt/css/css-position/position-relative-root-percentage-top.html`
-- `external/wpt/css/css-position/position-relative-table-thead-left.html`
-- `external/wpt/css/css-position/position-absolute-center-006.html`
-- `external/wpt/css/css-position/position-absolute-container-dynamic.html`
-- `external/wpt/css/css-position/position-absolute-chrome-bug-002.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-auto-overflow.html`
-- `external/wpt/css/css-position/sticky-dialog.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-008a.html`
-- `external/wpt/css/css-position/position-static-001.html`
-- `external/wpt/css/css-position/backdrop-tree-abiding-slotted.html`
-- `external/wpt/css/css-position/invalidate-opacity-negative-z-index.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-005.html`
-- `external/wpt/css/css-position/hypothetical-box-scroll-viewport.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-005.html`
-- `external/wpt/css/css-position/position-absolute-chrome-bug-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-003.html`
-- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-static-position-opposite-direction.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-002.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-top-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-abspos-table-dynamic.html`
-- `external/wpt/css/css-position/inheritance.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-002.html`
-- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-003.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-006.html`
-- `external/wpt/css/css-position/position-fixed-dynamic-transformed-sibling.html`
-- `external/wpt/css/css-position/position-relative-aspect-ratio-001.html`
-- `external/wpt/css/css-position/position-relative-table-caption.html`
-- `external/wpt/css/css-position/position-absolute-fit-content.html`
-- `external/wpt/css/css-position/position-relative-012.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-top.html`
-- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-input.html`
-- `external/wpt/css/css-position/position-absolute-iframe-print-002.sub.html`
+- `external/wpt/css/css-position/sticky/position-sticky-right-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-float-clearance-dynamic.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-iframe.html`
+- `external/wpt/css/css-position/sticky/position-sticky-on-minimum-scale.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor-005.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-fixed-ancestor.html`
+- `external/wpt/css/css-position/sticky/position-sticky-stacking-context.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-nested.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scroll-reposition.html`
+- `external/wpt/css/css-position/sticky/position-sticky-large-top-2.tentative.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-grid.html`
+- `external/wpt/css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-thead-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-offset-print.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-td-subpixel-zoom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins-002.html`
+- `external/wpt/css/css-position/sticky/sticky-after-input.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-parts.html`
+- `external/wpt/css/css-position/sticky/position-sticky-inline.html`
+- `external/wpt/css/css-position/sticky/position-sticky-details-crash.html`
+- `external/wpt/css/css-position/sticky/position-sticky-contained-by-display-table.html`
+- `external/wpt/css/css-position/sticky/position-sticky-overflow-hidden.html`
+- `external/wpt/css/css-position/sticky/position-sticky-single-axis-used-values.html`
+- `external/wpt/css/css-position/sticky/position-sticky-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-escape-scroller-003.html`
+- `external/wpt/css/css-position/sticky/position-sticky-margins.html`
+- `external/wpt/css/css-position/sticky/position-sticky-left-and-right-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html`
+- `external/wpt/css/css-position/sticky/position-sticky-scroll-with-clip-and-abspos.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-right.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-left.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-thead-th.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-006.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-tfoot-bottom.html`
+- `external/wpt/css/css-position/sticky/position-sticky-change-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-table-th-top.html`
+- `external/wpt/css/css-position/sticky/position-sticky-child-multicolumn.html`
+- `external/wpt/css/css-position/sticky/position-sticky-top-002.html`
+- `external/wpt/css/css-position/sticky/position-sticky-nested-top.html`
 - `external/wpt/css/css-position/position-absolute-root-element-flex.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-001.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-003.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-011.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-top.html`
+- `external/wpt/css/css-position/position-relative-table-td-left.html`
+- `external/wpt/css/css-position/position-absolute-fieldset.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-left.html`
 - `external/wpt/css/css-position/position-relative-table-tfoot-top-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-006.html`
+- `external/wpt/css/css-position/position-relative-009.html`
+- `external/wpt/css/css-position/position-relative-015.html`
+- `external/wpt/css/css-position/position-absolute-replaced-with-display-table.html`
+- `external/wpt/css/css-position/position-static-001.html`
+- `external/wpt/css/css-position/position-relative-dynamic-percentage-inset-auto-height.html`
+- `external/wpt/css/css-position/position-absolute-root-element-grid.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-table-cell.html`
+- `external/wpt/css/css-position/position-relative-005.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-button.html`
+- `external/wpt/css/css-position/position-absolute-scrollable-overflow-001.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-007.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-formatting-context.html`
+- `external/wpt/css/css-position/position-relative-014.html`
+- `external/wpt/css/css-position/position-fixed-root-element-grid.html`
+- `external/wpt/css/css-position/inheritance.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-008.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-006.html`
+- `external/wpt/css/css-position/position-fixed-overflow-print.html`
+- `external/wpt/css/css-position/position-fixed-dynamic-transformed-sibling.html`
+- `external/wpt/css/css-position/position-fixed-scroll-overlap.html`
+- `external/wpt/css/css-position/position-absolute-replaced-minmax.html`
+- `external/wpt/css/css-position/containing-block-change-scrollframe.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-008b.html`
+- `external/wpt/css/css-position/backdrop-ua-style.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-containing-block.html`
+- `external/wpt/css/css-position/position-change-in-nested-containing-blocks.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-other.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-001.html`
+- `external/wpt/css/css-position/position-absolute-center-002.html`
+- `external/wpt/css/css-position/position-fixed-dynamic-containing-block.html`
+- `external/wpt/css/css-position/position-sticky-dynamic-ancestor-001.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-left.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-overflow-001.html`
+- `external/wpt/css/css-position/hypothetical-box-scroll-parent.html`
+- `external/wpt/css/css-position/position-relative-002.html`
+- `external/wpt/css/css-position/sticky-dialog.html`
+- `external/wpt/css/css-position/position-relative-table-thead-top.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-001.html`
+- `external/wpt/css/css-position/containing-block-change-button.html`
+- `external/wpt/css/css-position/position-absolute-abspos-table-dynamic.html`
+- `external/wpt/css/css-position/position-relative-012.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-010.html`
+- `external/wpt/css/css-position/backdrop-inherit-rendered.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-003.html`
+- `external/wpt/css/css-position/position-absolute-replaced-intrinsic-size.tentative.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-inline.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-003.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-001.html`
+- `external/wpt/css/css-position/nested-inline-abspos-child-with-siblings.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-002.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-003.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-009.html`
+- `external/wpt/css/css-position/position-relative-table-tr-left.html`
+- `external/wpt/css/css-position/position-absolute-padding-percentage.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-005.html`
+- `external/wpt/css/css-position/change-insets-inside-strict-containment-nested.html`
+- `external/wpt/css/css-position/position-absolute-fit-content-auto-margin.html`
+- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-static-position-opposite-direction.html`
+- `external/wpt/css/css-position/hypothetical-dynamic-change-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-010.html`
+- `external/wpt/css/css-position/position-change-after-display-change.html`
+- `external/wpt/css/css-position/position-relative-table-thead-top-absolute-child.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-left-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-004.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-margin-auto-001.html`
+- `external/wpt/css/css-position/absolute-pos-box-inside-fixed-pos-box-with-changing-height.html`
+- `external/wpt/css/css-position/position-absolute-fit-content.html`
+- `external/wpt/css/css-position/position-absolute-multicol-001.html`
 - `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-004.html`
 - `external/wpt/css/css-position/position-fixed-video-controls-print.html`
-- `external/wpt/css/css-position/position-absolute-replaced-minmax.html`
-- `external/wpt/css/css-position/position-relative-014.html`
-- `external/wpt/css/css-position/position-relative-015.html`
-- `external/wpt/css/css-position/position-relative-table-tr-top.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-relayout-001.html`
-- `external/wpt/css/css-position/position-relative-005.html`
-- `external/wpt/css/css-position/position-relative-table-tfoot-left-absolute-child.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-overflow-001.html`
-- `external/wpt/css/css-position/position-fixed-overflow-print.html`
-- `external/wpt/css/css-position/position-absolute-padding-percentage.html`
-- `external/wpt/css/css-position/position-relative-016.html`
-- `external/wpt/css/css-position/position-absolute-under-non-containing-stacking-context.html`
-- `external/wpt/css/css-position/position-absolute-fit-content-auto-margin.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-009.html`
-- `external/wpt/css/css-position/hypothetical-dynamic-change-002.html`
-- `external/wpt/css/css-position/position-relative-table-td-top.html`
-- `external/wpt/css/css-position/position-fixed-root-element-flex.html`
-- `external/wpt/css/css-position/position-absolute-center-003.html`
-- `external/wpt/css/css-position/position-absolute-dynamic-static-position-table-cell.html`
-- `external/wpt/css/css-position/position-absolute-replaced-no-intrinsic-size.tentative.html`
-- `external/wpt/css/css-position/backdrop-ua-style.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-002.html`
-- `external/wpt/css/css-position/position-relative-table-tbody-left.html`
-- `external/wpt/css/css-position/position-relative-007.html`
+- `external/wpt/css/css-position/position-relative-008.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-012.html`
+- `external/wpt/css/css-position/position-change-after-width-change.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-crash.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-012.html`
 - `external/wpt/css/css-position/position-change.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-007.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-008b.html`
-- `external/wpt/css/css-position/position-absolute-with-negative-sized-imcb.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-011.html`
-- `external/wpt/css/css-position/position-relative-001.html`
-- `external/wpt/css/css-position/position-absolute-in-inline-011.html`
+- `external/wpt/css/css-position/position-absolute-center-004.html`
+- `external/wpt/css/css-position/position-absolute-large-negative-inset.html`
+- `external/wpt/css/css-position/position-absolute-chrome-bug-001.html`
+- `external/wpt/css/css-position/position-absolute-center-001.html`
+- `external/wpt/css/css-position/z-index-blend-will-change-overlapping-layers.html`
+- `external/wpt/css/css-position/position-relative-table-tr-top-absolute-child.html`
+- `external/wpt/css/css-position/replaced-object-backdrop.html`
+- `external/wpt/css/css-position/position-relative-table-caption.html`
+- `external/wpt/css/css-position/position-absolute-negative-sized-imcb-fit-content.html`
+- `external/wpt/css/css-position/position-relative-table-thead-left.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-flex.html`
+- `external/wpt/css/css-position/position-absolute-scrollable-overflow-zero.html`
+- `external/wpt/css/css-position/position-relative-aspect-ratio-002.html`
+- `external/wpt/css/css-position/position-relative-004.html`
+- `external/wpt/css/css-position/position-relative-inline-multiple-lines-001.html`
 - `external/wpt/css/css-position/position-absolute-dynamic-static-position-floats-001.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-003.html`
+- `external/wpt/css/css-position/position-fixed-root-element-flex.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-overflow-002.html`
+- `external/wpt/css/css-position/position-absolute-chrome-bug-002.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-007b.html`
 - `external/wpt/css/css-position/position-absolute-container-dynamic-002.html`
-- `external/wpt/css/css-position/backdrop-inherit-computed.html`
+- `external/wpt/css/css-position/abspos-align-self-start-percentage-height-replaced.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-static-position-margin-002.html`
+- `external/wpt/css/css-position/position-relative-table-tfoot-top.html`
+- `external/wpt/css/css-position/position-relative-aspect-ratio-001.html`
+- `external/wpt/css/css-position/position-relative-float-clearance-dynamic.html`
+- `external/wpt/css/css-position/position-relative-root-percentage-top.html`
+- `external/wpt/css/css-position/position-absolute-percentage-height.html`
+- `external/wpt/css/css-position/position-relative-table-td-top.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-auto-overflow.html`
+- `external/wpt/css/css-position/position-relative-table-tr-top.html`
+- `external/wpt/css/css-position/backdrop-tree-abiding-slotted.html`
+- `external/wpt/css/css-position/abspos-stretch-min-content-min-height-percentage-aspect-ratio-content-decrease.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-008a.html`
+- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-009.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-013.html`
+- `external/wpt/css/css-position/invalidate-opacity-negative-z-index.html`
+- `external/wpt/css/css-position/position-absolute-iframe-print-001.sub.html`
+- `external/wpt/css/css-position/position-relative-016.html`
+- `external/wpt/css/css-position/position-relative-010.html`
+- `external/wpt/css/css-position/position-relative-011.html`
+- `external/wpt/css/css-position/block-axis-constraint-changes-for-out-of-flow-box.html`
+- `external/wpt/css/css-position/position-relative-table-tr-left-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-001.html`
+- `external/wpt/css/css-position/position-relative-007.html`
+- `external/wpt/css/css-position/nested-inline-abspos-child.html`
+- `external/wpt/css/css-position/position-absolute-replaced-no-intrinsic-size.tentative.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-002.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-007a.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-top-absolute-child.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-dynamic.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-005.html`
 - `external/wpt/css/css-position/position-absolute-dynamic-list-marker.html`
-- `external/wpt/css/css-position/position-absolute-crash-chrome-010.html`
-- `external/wpt/css/css-position/position-relative-table-tr-left.html`
-- `external/wpt/css/css-position/change-insets-inside-strict-containment-nested.html`
-- `fast/layers/scroll-no-visible-content-but-visible-descendant.html`
-- `fast/layers/removed-by-scroll-handler.html`
-- `fast/layers/positioned-inside-root-with-margins.html`
-- `fast/layers/no-clipping-overflow-hidden-added-after-transform.html`
-- `fast/layers/negative-scroll-positions.html`
-- `fast/layers/clip-rects-assertion.html`
-- `fast/layers/clip-rects-transformed-2.html`
-- `fast/layers/zindex-ridonkulous.html`
-- `fast/layers/opacity-stacking.html`
-- `fast/layers/overflow-hidden-rounded-corners-occlusion.html`
-- `fast/layers/no-clipping-overflow-hidden-added-after-transition.html`
-- `fast/layers/overflow-hidden-clip-path-occlusion.html`
-- `fast/layers/layer-content-visibility-change.html`
-- `fast/layers/generated-layer-scrollbar-crash.html`
-- `fast/layers/scroll-overflow-no-layer.html`
-- `fast/layers/clip-rects-transformed.html`
-- `fast/layers/resize-layer-deletion-crash.html`
-- `fast/layers/remove-layer-with-nested-stacking.html`
-- `fast/layers/nested-layers-2.html`
-- `fast/layers/opacity-change-stacking-context.html`
-- `fast/layers/no-clipping-overflow-hidden-hardware-acceleration.html`
-- `fast/layers/nested-layers-3.html`
-- `fast/layers/zindex-inherit.html`
+- `external/wpt/css/css-position/position-relative-003.html`
+- `external/wpt/css/css-position/position-relative-001.html`
+- `external/wpt/css/css-position/position-absolute-with-negative-sized-imcb.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-004.html`
+- `external/wpt/css/css-position/nested-positions-crash.html`
+- `external/wpt/css/css-position/position-absolute-table-001.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-006.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-005.html`
+- `external/wpt/css/css-position/position-absolute-iframe-print-002.sub.html`
+- `external/wpt/css/css-position/position-relative-013.html`
+- `external/wpt/css/css-position/position-absolute-container-dynamic.html`
+- `external/wpt/css/css-position/position-relative-empty-inline.html`
+- `external/wpt/css/css-position/hypothetical-box-scroll-viewport.html`
+- `external/wpt/css/css-position/fixed-z-index-blend.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-margin-top.html`
+- `external/wpt/css/css-position/position-absolute-center-006.html`
+- `external/wpt/css/css-position/position-relative-006.html`
+- `external/wpt/css/css-position/position-absolute-semi-replaced-stretch-input.html`
+- `external/wpt/css/css-position/position-absolute-center-003.html`
+- `external/wpt/css/css-position/backdrop-inherit-computed.html`
+- `external/wpt/css/css-position/position-fixed-at-bottom-right-on-viewport.html`
+- `external/wpt/css/css-position/abspos-min-content-min-height-percentage-replaced-content-decrease.html`
+- `external/wpt/css/css-position/position-absolute-dynamic-relayout-007.html`
+- `external/wpt/css/css-position/position-absolute-crash-chrome-011.html`
+- `external/wpt/css/css-position/position-relative-table-thead-left-absolute-child.html`
+- `external/wpt/css/css-position/position-relative-table-tbody-left-absolute-child.html`
+- `external/wpt/css/css-position/box-insets-top-right-bottom-left.html`
+- `external/wpt/css/css-position/position-absolute-under-non-containing-stacking-context.html`
+- `external/wpt/css/css-position/position-absolute-in-inline-004.html`
+- `external/wpt/css/css-position/position-fixed-scroll-nested-fixed-z-order.html`
+- `external/wpt/css/css-position/position-absolute-center-007.html`
+- `external/wpt/css/css-position/position-absolute-root-element-dynamic-height.html`
 - `fast/layers/nested-layers-4.html`
-- `fast/layers/assert-RenderLayer-update-positions.html`
-- `fast/layers/transform-inline-no-display.html`
-- `fast/layers/perspective-inline-no-display.html`
-- `fast/layers/scrollable-area-removed-on-scroll-crash.html`
-- `fast/layers/crash-remove-scrollbar-no-scrollable-area.html`
 - `fast/layers/geometry-map-transform-state-translation-mismatch.html`
+- `fast/layers/zindex-inherit.html`
 - `fast/layers/layer-status-change-crash.html`
+- `fast/layers/scroll-no-visible-content-but-visible-descendant.html`
+- `fast/layers/perspective-inline-no-display.html`
+- `fast/layers/overflow-hidden-clip-path-occlusion.html`
+- `fast/layers/clip-rects-transformed-2.html`
 - `fast/layers/perspective-relpos-image-no-display.html`
+- `fast/layers/no-clipping-overflow-hidden-hardware-acceleration.html`
 - `fast/layers/zindex-hit-test.html`
-- `fast/layers/add-layer-with-nested-stacking.html`
-- `fast/layers/visible-layer-with-hidden-parent.html`
-- `fast/layers/backface-visibility-zero-width.html`
-- `fast/layers/crash-no-scrollable-area-scrollbars.html`
+- `fast/layers/nested-layers-3.html`
+- `fast/layers/positioned-inside-root-with-margins.html`
+- `fast/layers/opacity-outline.html`
+- `fast/layers/scroll-rect-to-visible.html`
+- `fast/layers/clip-rects-transformed.html`
+- `fast/layers/zindex-ridonkulous.html`
+- `fast/layers/resize-layer-deletion-crash.html`
+- `fast/layers/opacity-transforms.html`
+- `fast/layers/layer-visibility.html`
+- `fast/layers/normal-flow-hit-test.html`
 - `fast/layers/crash-shadowdom-scrollbar-no-scrollable-area.html`
-- `fast/layers/self-painting-outline.html`
+- `fast/layers/generated-layer-scrollbar-crash.html`
+- `fast/layers/assert-RenderLayer-update-positions.html`
+- `fast/layers/overflow-scroll-auto-switch.html`
+- `fast/layers/add-layer-with-nested-stacking.html`
+- `fast/layers/opacity-change-stacking-context.html`
+- `fast/layers/no-clipping-overflow-hidden-added-after-transition.html`
+- `fast/layers/scrollable-area-removed-on-scroll-crash.html`
+- `fast/layers/remove-layer-with-nested-stacking.html`
+- `fast/layers/layer-visibility-sublayer.html`
+- `fast/layers/visible-layer-with-hidden-parent.html`
+- `fast/layers/no-clipping-overflow-hidden-added-after-transform.html`
+- `fast/layers/transform-inline-no-display.html`
+- `fast/layers/scroll-overflow-no-layer.html`
 - `fast/layers/nested-layers-1.html`
+- `fast/layers/scroll-with-transform-layer.html`
+- `fast/layers/clip-rects-assertion.html`
+- `fast/layers/crash-remove-scrollbar-no-scrollable-area.html`
+- `fast/layers/overflow-hidden-rounded-corners-occlusion.html`
+- `fast/layers/crash-no-scrollable-area-scrollbars.html`
+- `fast/layers/layer-content-visibility-change.html`
+- `fast/layers/inline-dirty-z-order-lists.html`
+- `fast/layers/remove-only-this-layer-update.html`
+- `fast/layers/opacity-stacking.html`
+- `fast/layers/backface-visibility-zero-width.html`
+- `fast/layers/scroll-with-transform-composited-layer.html`
+- `fast/layers/negative-scroll-positions.html`
+- `fast/layers/self-painting-outline.html`
+- `fast/layers/removed-by-scroll-handler.html`
+- `fast/layers/nested-layers-2.html`
 
 </details>
 
@@ -1655,7 +1443,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Pending**
 
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy.
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed. A side measurement that's 0 ms in most samples is compared by the time it adds to its story; it runs on a PC that's also in use, so single stories are noisy. A story that gives a number only with the feature off fails its suite.
 
 This check is still running, or hasn't run yet for this version of the patch.
 

@@ -9,7 +9,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | Patch | [`visibility-hidden-until-found.patch`](visibility-hidden-until-found.patch) · <a href="visibility-hidden-until-found.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=visibility-hidden-until-found), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Chromium revision | [`9db35b6677e3782f366bd848bf5de8bfd7819d28`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28) |
 | Status | Verified 2027-01-01: it applied, built, and passed 34 of 34 tests |
 | Runtime flag | `VisibilityHiddenUntilFound` |
 
@@ -23,8 +23,8 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 34/34 proposal tests; web_tests: All 6 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 313 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 307 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Memory safety: no errors under AddressSanitizer | Passed: 315 tests ran as expected (314 passed, 1 didn't), 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 309 tests ran as expected (308 passed, 1 didn't), 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -77,8 +77,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/visibility-hidden-until-found 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 9db35b6677e3782f366bd848bf5de8bfd7819d28
+git checkout -b incubator/visibility-hidden-until-found 9db35b6677e3782f366bd848bf5de8bfd7819d28
 gclient sync
 python3 path/to/apply-patches.py path/to/visibility-hidden-until-found.patch
 ```

@@ -8,7 +8,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | --- | --- |
 | Patch | [`system-media-queries.patch`](system-media-queries.patch) · <a href="system-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=system-media-queries), with the changed files listed on the left |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Chromium revision | [`9db35b6677e3782f366bd848bf5de8bfd7819d28`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28) |
 | Status | Verified 2027-01-01: it applied, built, and passed 846 of 846 tests |
 | Runtime flag | `SystemMediaQueries` |
 
@@ -22,8 +22,8 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 846/846 proposal tests; web_tests: 62 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 2598 tests ran as expected (2516 passed, 82 didn't), 101 didn't: 84 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 2536 tests ran as expected (2453 passed, 83 didn't), 100 didn't: 84 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Memory safety: no errors under AddressSanitizer | Passed: 2601 tests ran as expected (2519 passed, 82 didn't), 101 didn't: 84 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Not passed: 2538 tests ran as expected (2456 passed, 82 didn't), 101 didn't: 84 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -168,8 +168,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/system-media-queries 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 9db35b6677e3782f366bd848bf5de8bfd7819d28
+git checkout -b incubator/system-media-queries 9db35b6677e3782f366bd848bf5de8bfd7819d28
 gclient sync
 python3 path/to/apply-patches.py path/to/system-media-queries.patch
 ```
