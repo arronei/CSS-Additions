@@ -164,7 +164,7 @@ Ran 2027-01-01 23:01 UTC on Chromium [`9db35b6677`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Not passed**: 2583 tests ran as expected, 115 didn't: 96 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html
+**Not passed**: 2583 tests ran as expected, 115 didn't: 95 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStreamTrack-transfer-to-shared-and-service-workers.https.html, external/wpt/intersection-observer/cross-origin-tall-iframe-rendering.sub.html, external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
@@ -172,10 +172,29 @@ Ran 2027-01-02 13:35 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 Passed on Linux. Still counts until it passes on Windows.
 
-2794 tests: 2497 passed, 96 skipped, 18 unexpected pass, 86 expected failures, 96 known failures, 1 failed.
+2794 tests: 2496 passed, 96 skipped, 18 unexpected pass, 86 expected failures, 95 known failures, 3 failed.
 
 ### Didn't pass or didn't run
 
+- `external/wpt/mediacapture-streams/MediaStreamTrack-transfer-to-shared-and-service-workers.https.html`: **failed** (CRASH PASS). Crashed or leaked memory on one attempt (CRASH PASS). A retry that passes doesn't clear that.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Crash log:
+  crash log for renderer (pid &lt;unknown&gt;):
+  STDOUT: #CRASHED - renderer
+  STDERR: #CRASHED - renderer
+  STDERR: #EOF
+  STDERR: [54820:28568:0102/005542.325:WARNING:components\discardable_memory\service\discardable_shared_memory_manager.cc:466] Some MojoDiscardableSharedMemoryManagerImpls are still alive. They will be leaked.</pre>
+
+  </details>
+- `external/wpt/intersection-observer/cross-origin-tall-iframe-rendering.sub.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED40210AE18 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html`: **failed** (CRASH PASS). Crashed or leaked memory on one attempt (CRASH PASS). A retry that passes doesn't clear that.
   <details><summary>Log excerpt</summary>
 
@@ -197,12 +216,14 @@ Passed on Linux. Still counts until it passes on Windows.
   STDERR: 	content_shell!blink::ScriptPromiseResolverWithTracker&lt;enum blink::UserMediaRequestResult,blink::MediaStream&gt;::`vector deleting destructor&#39; [0x7ff79596b5bd+ad]</pre>
 
   </details>
-- `svg/custom/use-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EDC02107880 URL: about:blank?reset-web-test</pre>
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] Check result
+  +  assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
+  +Harness: the test ran to completion.</pre>
 
   </details>
 - `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -217,22 +238,6 @@ Passed on Linux. Still counts until it passes on Windows.
   +[FAIL] Check focus event after innermost different site iframe gets focus
   +  assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:middlelog:innerlog:willfocuswindow,didfocuswindow,&quot;
   +Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-011.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C021037A0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-011a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02107500 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -265,14 +270,6 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-020.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02113FE8 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
@@ -281,30 +278,6 @@ Passed on Linux. Still counts until it passes on Windows.
   +[FAIL] Check result
   +  assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
   +Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003f.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C021131A0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-015.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210B410 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-property-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02103710 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -327,38 +300,14 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003c.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C021074B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-011b.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC021037A0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
   +This is a testharness.js-based test.
   +[FAIL] Check result
-  +  assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
+  +  assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
   +Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-015b.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210B650 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -399,7 +348,47 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EA4021074B8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/svg/painting/reftests/text-shadow-01.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EBC0210E678 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/pointer-events-path.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF40210FA60 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/font-face-cascade-order.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF40210E8B8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/pointer-events-image-css-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402105E10 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/recursive-gradient.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF40210CC58 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
@@ -407,14 +396,6 @@ Passed on Linux. Still counts until it passes on Windows.
   +[FAIL] Check result
   +  assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
   +Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003g.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C021076F8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -427,70 +408,62 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/intersection-observer/transformed-iframe-001-cross-origin.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
-  +This is a testharness.js-based test.
-  +[FAIL] Check result
-  +  assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  +Harness: the test ran to completion.</pre>
+  -[FAIL] Scroll such that target is just out of view, target is not visible
+  -  assert_false: expected false got true
+  +[FAIL] Target is initially visible
+  +  assert_true: expected true got false</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/stroke-fallback.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210F3B0 URL: about:blank?reset-web-test</pre>
+  - Document 00007EF40210BBC8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-013a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-013.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210F3B0 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED40210EF78 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003d.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-015a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210F4D0 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED40210B380 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003e.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-ruby-003.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210AF00 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED40210B698 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-020a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-018a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EF4021037A0 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED4021074B8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/pointer-events-text-css-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02107370 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-018.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402107788 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED40210B650 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-ruby-003a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -503,28 +476,78 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ECC021134B8 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003d.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210F4D0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210F3B0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] Check result
+  +  assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
+  +Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-011b.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC021037A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003e.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210AF00 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/pointer-events-text-css-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02107370 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-020a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF4021037A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-018.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402107788 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `external/wpt/css/css-text-decor/text-emphasis-position-property-003b.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007EF402107428 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-003.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210B650 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-018a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4021074B8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-style-property-019a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -543,38 +566,6 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EF40210B530 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-ruby-003.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210B698 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-015a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210B380 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-013.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210EF78 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-019.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4021037A0 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `external/wpt/mediacapture-streams/GUM-permissions-query.https.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
@@ -587,128 +578,36 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/intersection-observer/transformed-iframe-001-cross-origin.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Differences from the expected output (- expected, + actual):
-  -[FAIL] Scroll such that target is just out of view, target is not visible
-  -  assert_false: expected false got true
-  +[FAIL] Target is initially visible
-  +  assert_true: expected true got false</pre>
-
-  </details>
-- `external/wpt/intersection-observer/cross-origin-tall-iframe-rendering.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-013a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EF402110EF8 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC0210F3B0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/invalid-stroke-hex.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ED402103710 URL: about:blank?reset-web-test</pre>
+  - Document 00007EF402112948 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/svg/painting/reftests/text-shadow-01.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/pattern-deep-referencing.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EBC0210E678 URL: about:blank?reset-web-test</pre>
+  - Document 00007EF40210C0D8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/pointer-events-path.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/stroke-width-large.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EF40210FA60 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Differences from the expected output (- expected, + actual):
-  +This is a testharness.js-based test.
-  +[FAIL] Check result
-  +  assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  +Harness: the test ran to completion.</pre>
-
-  </details>
-- `svg/custom/pointer-events-image-css-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402105E10 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/use-on-rect.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E840210F5E0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/recursive-pattern.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8402104BC8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/hit-test-path-stroke.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E84021095D8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/embedding-external-svgs.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8402117BD0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/text-linking.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210BA70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/text-whitespace-handling.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210FB70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/font-face-cascade-order.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210E8B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/use-on-g.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02107350 URL: about:blank?reset-web-test</pre>
+  - Document 00007EF4021034B8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/invalid-fill-hex.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -743,20 +642,20 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ECC021132D0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/svg-fonts-in-html.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8402107D60 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `svg/custom/text-rotated-gradient.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ECC0210BAF8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/fill-fallback.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210E910 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/pattern-cycle-detection.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -775,20 +674,20 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ECC021072D0 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `svg/custom/use-on-g.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02107350 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `svg/custom/gradient-cycle-detection.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ECC0210EA90 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/pattern-incorrect-tiling.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210DB70 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/recursive-filter.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -855,20 +754,20 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ECC02115490 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/fill-fallback.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/pattern-incorrect-tiling.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210E910 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC0210DB70 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/marker-default-width-height.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-019.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8402107968 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED4021037A0 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/image-rescale-scroll.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -879,52 +778,20 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007E8C02112E18 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/use-on-text.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/text-linking.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E84021143B0 URL: about:blank?reset-web-test</pre>
+  - Document 00007E8C0210BA70 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/invalid-stroke-hex.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+- `svg/custom/marker-orient-auto.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EF402112948 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/gradient-deep-referencing.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8402107380 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/stroke-fallback.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210BBC8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/stroke-width-large.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF4021034B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/pattern-deep-referencing.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210C0D8 URL: about:blank?reset-web-test</pre>
+  - Document 00007EF402103908 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/image-with-transform-clip-filter.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -943,14 +810,6 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EA40210F400 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/recursive-gradient.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210CC58 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `svg/custom/no-inherited-dashed-stroke.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
@@ -959,36 +818,12 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EA402103590 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `svg/custom/marker-orient-auto.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402103908 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/use-on-g-containing-use.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E840210BAA0 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `svg/custom/text-clip.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007EA402112840 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/pointer-events-text.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8402108FD8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `svg/custom/recursive-mask.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
@@ -1015,12 +850,236 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EA402103B50 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/svg/painting/reftests/display-none-mask.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS CRASH TIMEOUT.
+- `svg/custom/text-whitespace-handling.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EF402114410 URL: about:blank?reset-web-test</pre>
+  - Document 00007E8C0210FB70 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/pointer-events-text.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402108FD8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/use-on-text.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E84021143B0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/gradient-deep-referencing.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402107380 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/marker-default-width-height.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402107968 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/svg-fonts-in-html.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402107D60 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/use-on-rect.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E840210F5E0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/recursive-pattern.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402104BC8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/hit-test-path-stroke.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E84021095D8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/embedding-external-svgs.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402117BD0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/use-on-g-containing-use.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E840210BAA0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED402103710 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/use-transform.svg`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EDC02107880 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003f.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C021131A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-015.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C0210B410 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-property-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02103710 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-020.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02113FE8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-011a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02107500 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003c.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C021074B8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-003g.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C021076F8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-011.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C021037A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-015b.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C0210B650 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/color-layers-no-blend-mode.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E9C026B2C00 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/currentcolor-003.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E840210B4A0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/lch-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8402112B28 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/hsl-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E84021074B8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/oklch-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E840210F680 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/border-color-currentcolor.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EFC0210B2A8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/lch-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EFC0210EA68 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-position-over-left-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1039,13 +1098,155 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EF402103710 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT CRASH.
 - `external/wpt/css/css-text-decor/text-emphasis-punctuation-3.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007EF40210FF80 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-017a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02107DF8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-over-right-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402103EE8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-017b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402112C90 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF40210B530 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-shape-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02110FC8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-decoration-skip-ink-upright-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402105600 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-under-left-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02113B28 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/oklch-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EC40210B2A8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/hsl-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EC402103830 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-color/at-color-profile-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EC40210B2A8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/zoomed-background-alignment.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210AFC0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `svg/custom/svg-root-with-opacity.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF40210EC48 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS TIMEOUT FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
+
+  </details>
+- `external/wpt/svg/pservers/reftests/pattern-opacity-01.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EEC0210B320 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/svg/painting/reftests/display-none-mask.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS CRASH TIMEOUT.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402114410 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/svg/painting/reftests/marker-path-023.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EBC0210B188 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/svg/painting/marker-005.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EA402109840 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/svg/painting/marker-006.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EA40210F6F8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
@@ -1060,110 +1261,10 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/svg/painting/marker-006.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EA40210F6F8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-over-right-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402103EE8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/svg/pservers/reftests/pattern-opacity-01.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EEC0210B320 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-017b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402112C90 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/svg/painting/marker-005.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EA402109840 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/svg/painting/reftests/marker-path-023.svg`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EBC0210B188 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-ruby-004.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402107A08 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS TIMEOUT FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-skip-ink-upright-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF402105600 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-underline-position-auto-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02113470 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `svg/custom/zoomed-background-alignment.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210AFC0 URL: about:blank?reset-web-test</pre>
-
-  </details>
+- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT CRASH.
 - `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `svg/custom/svg-root-with-opacity.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210EC48 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-color/border-color-currentcolor.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EFC0210B2A8 URL: about:blank?reset-web-test</pre>
-
-  </details>
+- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
 - `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
 - `external/wpt/intersection-observer/scroll-margin-propagation.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
@@ -1207,12 +1308,12 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/intersection-observer/transformed-iframe-004-cross-origin.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004e.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  <pre>Differences from the expected output (- expected, + actual):
-  -[FAIL] Target is not visible as it&#39;s rotated perpendicularly to viewport
-  -  assert_false: expected false got true</pre>
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C0210B650 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/mediacapture-streams/MediaStream-MediaElement-srcObject.https.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
@@ -1243,14 +1344,6 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007EFC02107420 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/lch-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EFC0210EA68 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
@@ -1261,94 +1354,68 @@ Passed on Linux. Still counts until it passes on Windows.
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/css/css-color/hsl-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-underline-position-auto-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EC402103830 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC02113470 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/oklch-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-014a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EC40210B2A8 URL: about:blank?reset-web-test</pre>
+  - Document 00007E8C02113350 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/color-layers-no-blend-mode.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/intersection-observer/transformed-iframe-004-cross-origin.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E9C026B2C00 URL: about:blank?reset-web-test</pre>
+  <pre>Differences from the expected output (- expected, + actual):
+  -[FAIL] Target is not visible as it&#39;s rotated perpendicularly to viewport
+  -  assert_false: expected false got true</pre>
 
   </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/css/css-color/currentcolor-003.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004d.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E840210B4A0 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC0210D7C8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/lch-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-005.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8402112B28 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED402103710 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/hsl-010.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-012c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E84021074B8 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED4021077D0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/oklch-009.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-003b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E840210F680 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED4021146B8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-color/at-color-profile-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-decoration-inset-marked-text-gap.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EC40210B2A8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-003c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02108820 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EF40210B530 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-skip-ink-upright-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC021130C8 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED40210F708 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-position-over-left-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1359,12 +1426,28 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ED402113858 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `external/wpt/css/css-text-decor/text-emphasis-ruby-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02112FA8 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `external/wpt/css/css-text-decor/text-emphasis-style-property-005a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ED40210B410 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02112E88 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-style-property-014b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1383,20 +1466,20 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ED4021137D0 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-over-right-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED402107F60 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `external/wpt/css/css-text-decor/text-emphasis-style-property-014.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ED4021076F8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-003.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED402113158 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-line-height-001z.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1431,12 +1514,12 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ED402108820 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-decoration-thickness-length-rounding-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-003c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ED4021151E8 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC02108820 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-emphasis-position-under-right-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1445,6 +1528,22 @@ Passed on Linux. Still counts until it passes on Windows.
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ED402103EE8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-decoration-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED40210F990 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-001a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02103878 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-decoration-inset-percentage-padding.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1463,220 +1562,12 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ED402103950 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-014a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-003.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8C02113350 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004e.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210B650 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-001a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02103878 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02112E88 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-ruby-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02112FA8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004g.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C0210ACA8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-filled-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02111C70 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-shape-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02110FC8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-017a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02107DF8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-under-left-002.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C02113B28 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004d.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210D7C8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-inset-marked-text-gap.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210F708 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-003b.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4021146B8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED40210F990 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-005.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED402103710 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-property-003a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02107620 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-012c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4021077D0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-003d.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02113350 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-thickness-vertical-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210B728 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-decoration-dotted-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210F710 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004f.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC021076F8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02112FA8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-property-004.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210B2A8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-property-017.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC02107590 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-string-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED402113A08 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-style-open-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC0210D418 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-text-decor/text-emphasis-position-over-right-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED402107F60 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED402113158 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-text-decor/text-decoration-dotted-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1687,99 +1578,217 @@ Passed on Linux. Still counts until it passes on Windows.
   - Document 00007ED402103C68 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-text-decor/text-emphasis-ruby-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-decoration-thickness-length-rounding-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED4021151E8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-ruby-004.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EF402107A08 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-string-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED402113A08 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-decoration-skip-ink-upright-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC021130C8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004f.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC021076F8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004g.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C0210ACA8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004c.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02112FA8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-filled-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C02111C70 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-decoration-dotted-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210F710 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-property-017.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02107590 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-position-property-004.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210B2A8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-property-003a.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02107620 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-style-open-001.xht`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210D418 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-decoration-thickness-vertical-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC0210B728 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-003d.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02113350 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `external/wpt/css/css-text-decor/text-emphasis-line-height-002b.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-position-under-left-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-004a.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-002a.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-position-under-right-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-color-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-style-010.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-punctuation-2.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-style-016.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-004d.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/svg/painting/reftests/marker-path-022.svg`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `external/wpt/css/css-text-decor/text-emphasis-line-height-004b.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-style-007.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-color-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-position-under-right-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-position-under-left-001.xht`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-style-012.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-004a.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-punctuation-2.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-style-010.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `external/wpt/css/css-text-decor/text-emphasis-style-002.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-ruby-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `external/wpt/css/css-text-decor/text-emphasis-style-021.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `external/wpt/css/css-text-decor/text-emphasis-line-height-004c.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-line-height-004d.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-style-012.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/svg/painting/reftests/marker-path-022.svg`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-emphasis-style-007.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
-- `external/wpt/css/css-text-decor/text-decoration-line-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-097a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-emphasis-line-height-002a.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-emphasis-style-016.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
+- `external/wpt/css/css-text-decor/text-decoration-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-092a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-085-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-090a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-092a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-085-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-092a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-underline-position-073-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-014.xht`: **skipped**. Chromium's NeverFixTests skips it (`external/wpt/css/css-text-decor/text-decoration-line-014.xht [ Skip ]`)
-- `external/wpt/css/css-text-decor/text-decoration-092-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-090-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-underline-position-019-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-001-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-2-c.xht`: **skipped**. Chromium's NeverFixTests skips it: so these may also be incorrect tests, but probably some real issues too. (`external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-2-c.xht [ Skip ]`)
 - `external/wpt/css/css-text-decor/text-underline-position-076-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-090-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-096a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-underline-position-022-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-097a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-097a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-082-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-048a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-045-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-underline-position-075-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-096a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-096-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-underline-offset-nesting-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-091a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-underline-position-074-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-040a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-092-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-091-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-085-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-underline-position-072-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-underline-position-071-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-underline-position-074-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-091a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-096a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-096-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-082-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-001-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-049-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-095a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-046a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-040a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-048a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-049-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-underline-position-021-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-underline-offset-nesting-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-091a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-045-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-049-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-082-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-underline-position-022-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-046a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-091-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-underline-position-071-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-090a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/mediacapture-streams/MediaStreamTrack-iframe-audio-transfer.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-iframe-audio-transfer.https.html [ Failure Skip ]`)
+- `external/wpt/mediacapture-streams/GUM-echoCancellation-all.https.html`: **skipped**. Chromium's NeverFixTests skips it: EchoCancellation mode "all" is not supported on Linux (`[ Linux ] external/wpt/mediacapture-streams/GUM-echoCancellation-all.https.html [ Skip ]`)
+- `external/wpt/mediacapture-streams/MediaStreamTrack-end-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-097-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-097-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-095-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-048-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-040a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-095a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-091-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-092-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-thickness-nesting-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-045-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-underline-position-020-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-096-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-text-decor/text-decoration-line-048a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-048-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-095-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-040a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/intersection-observer/clip-path-animation.html`: **skipped**. Chromium's test expectations skip it on this platform.
-- `external/wpt/mediacapture-streams/GUM-echoCancellation-all.https.html`: **skipped**. Chromium's NeverFixTests skips it: EchoCancellation mode "all" is not supported on Linux (`[ Linux ] external/wpt/mediacapture-streams/GUM-echoCancellation-all.https.html [ Skip ]`)
-- `external/wpt/mediacapture-streams/MediaStreamTrack-iframe-audio-transfer.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-iframe-audio-transfer.https.html [ Failure Skip ]`)
+- `external/wpt/css/css-text-decor/text-decoration-line-048-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/mediacapture-streams/MediaStreamTrack-iframe-transfer.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-iframe-transfer.https.html [ Failure Skip ]`)
+- `external/wpt/css/css-text-decor/text-decoration-097a-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/mediacapture-streams/MediaStreamTrack-transfer-video.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-transfer-video.https.html [ Failure Skip ]`)
-- `external/wpt/mediacapture-streams/MediaStreamTrack-transfer.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-transfer.https.html [ Failure Skip ]`)
-- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-- `external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-2-c.xht`: **skipped**. Chromium's NeverFixTests skips it: so these may also be incorrect tests, but probably some real issues too. (`external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-2-c.xht [ Skip ]`)
-- `external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-1-c.xht`: **skipped**. Chromium's NeverFixTests skips it: so these may also be incorrect tests, but probably some real issues too. (`external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-1-c.xht [ Skip ]`)
-- `external/wpt/css/css-cascade/important-transition-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/mediacapture-streams/MediaStreamTrack-end-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-048-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-097-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-097-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-text-decor/text-decoration-line-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
@@ -1791,7 +1800,7 @@ Passed on Linux. Still counts until it passes on Windows.
 - `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-1-c.xht`: **skipped**. Chromium's NeverFixTests skips it: so these may also be incorrect tests, but probably some real issues too. (`external/wpt/css/css-color/t32-opacity-offscreen-multiple-boxes-1-c.xht [ Skip ]`)
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
@@ -1799,10 +1808,12 @@ Passed on Linux. Still counts until it passes on Windows.
 - `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-decoration-line-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-text-decor/text-underline-position-075-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-cascade/important-transition-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
+- `external/wpt/mediacapture-streams/MediaStreamTrack-transfer.https.html`: **skipped**. Chromium's TestExpectations skips it: Temp disable MST transfer tests until Browser feature can be enabled in tests (`crbug.com/1288839 external/wpt/mediacapture-streams/MediaStreamTrack-transfer.https.html [ Failure Skip ]`)
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>2497 passed</summary>
+<details markdown="1"><summary>2496 passed</summary>
 
 - `external/wpt/css/css-text-decor/text-decoration-inset-001.html`
 - `external/wpt/css/css-text-decor/text-decoration-thickness-linethrough-descendant-001.html`
@@ -2841,7 +2852,6 @@ Passed on Linux. Still counts until it passes on Windows.
 - `external/wpt/mediacapture-streams/MediaStreamTrack-init.https.html`
 - `external/wpt/mediacapture-streams/parallel-capture-requests.https.html`
 - `external/wpt/mediacapture-streams/GUM-empty-option-param.https.html`
-- `external/wpt/mediacapture-streams/MediaStreamTrack-transfer-to-shared-and-service-workers.https.html`
 - `external/wpt/mediacapture-streams/BrowserCaptureMediaStreamTrack-cropTo.https.html`
 - `external/wpt/mediacapture-streams/MediaStreamTrack-MediaElement-disabled-audio-is-silence.https.html`
 - `external/wpt/mediacapture-streams/MediaDevices-enumerateDevices-persistent-permission.https.html`
