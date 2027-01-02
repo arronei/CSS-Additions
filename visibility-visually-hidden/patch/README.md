@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 81/81 proposal tests; web_tests: 11 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Passed: 1662 tests ran as expected (1640 passed, 22 didn't), 13 didn't: 10 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 1651 tests ran as expected (1629 passed, 22 didn't), 12 didn't: 10 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Not passed: 1583 tests ran as expected, 73 didn't: 68 of them also fail without the feature. Unsteady: external/wpt/css/css-position/parsing/top-valid.html, external/wpt/css/css-position/position-relative-table-thead-left.html, external/wpt/css/css-tables/animations/border-spacing-interpolation.html. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Passed: blink_perf.css -0.2% overall (slowest story ChangeStyleSingleNthChildSelector_html_1 13.6%); blink_perf.layout -0% overall (slowest story latin_ebook_resize_html_1 3.8%). Medians of 3 rounds on a shared PC; fails above 10%. | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
