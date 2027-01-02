@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 74/74 proposal tests; web_tests: 10 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 593 tests ran as expected (580 passed, 13 didn't), 2 didn't: | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 593 tests ran as expected, 1 didn't: New failures: fast/events/pointerevents/synthesized-middle-click-use-counter.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 583 tests ran as expected (570 passed, 13 didn't), 1 didn't: | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
