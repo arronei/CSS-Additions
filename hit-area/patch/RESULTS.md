@@ -62,6 +62,8 @@ The patch's web_tests and the regression folders below, in an AddressSanitizer b
 
 Ran 2027-01-01 23:07 UTC on Chromium [`9db35b6677`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28), on Linux, in 13.4 minutes.
 
+Passed on Windows. Still counts until it passes on Linux.
+
 575 tests: 527 passed, 10 skipped, 3 unexpected pass, 12 expected failures, 22 known failures, 1 unsteady.
 
 ### Didn't pass or didn't run
