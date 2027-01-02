@@ -21,14 +21,14 @@
   });
 
   // Elements can't cross to the runner. Pointer origins become viewport coordinates, from the element's center as
-  // WebDriver defines it, and accessibility queries look the element up here by number.
+  // WebDriver defines it, rounded down to whole pixels, and accessibility queries look the element up here by number.
   function viewportOrigins(actions) {
     for (const source of actions) {
       for (const action of source.actions) {
         if (!(action.origin instanceof Element)) continue;
         const rect = action.origin.getClientRects()[0];
-        action.x += rect.left + rect.width / 2;
-        action.y += rect.top + rect.height / 2;
+        action.x += Math.floor(rect.left + rect.width / 2);
+        action.y += Math.floor(rect.top + rect.height / 2);
         action.origin = 'viewport';
       }
     }
@@ -44,7 +44,7 @@
   test_driver_internal.bidi.emulation.set_locale_override = ({ locale }) => call('locale', { locale });
   Object.assign(test_driver_internal, {
     in_automation: true,
-    click: (element, coords) => call('click', coords),
+    click: (element, { x, y }) => call('click', { x: Math.floor(x), y: Math.floor(y) }),
     send_keys(element, keys) {
       // As WebDriver's Element Send Keys does, focus the element first, with the caret at the end.
       if (document.activeElement !== element) {
