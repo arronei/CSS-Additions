@@ -6104,7 +6104,7 @@ Chromium's existing web_tests in the folders patch.json lists, with the feature 
 
 Ran 2027-01-01 22:53 UTC on Chromium [`9db35b6677`](https://chromium.googlesource.com/chromium/src/+/9db35b6677e3782f366bd848bf5de8bfd7819d28), on Linux, in 6.6 minutes.
 
-Still counts until it passes on Linux and Windows.
+Passed on Linux. Still counts until it passes on Windows.
 
 5397 tests: 5308 passed, 11 skipped, 1 unexpected pass, 75 expected failures, 1 known failure, 1 less steady.
 
