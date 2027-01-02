@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 599/599 proposal tests; web_tests: 28 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 968 tests ran as expected, 2 didn't: 1 of them also fail without the feature. Unsteady: external/wpt/css/css-conditional/container-queries/container-for-cue.html. | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Passed: 969 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 942 tests ran as expected (937 passed, 5 didn't), 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
