@@ -44,31 +44,31 @@ Ran 2027-01-01 05:43 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Not passed**: 314 tests ran as expected (310 passed, 4 didn't), 10 didn't: 5 of them also fail without the feature. Unsteady: external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html, external/wpt/clipboard-apis/async-html-script-removal.https.html, external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html, external/wpt/clipboard-apis/async-write-html-read-html.https.html. New failures: external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html, external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html
+**Not passed**: 314 tests ran as expected (310 passed, 4 didn't), 10 didn't: 5 of them also fail without the feature. 1 is flaky in Chromium with or without the patch. Unsteady: external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html, external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html, external/wpt/clipboard-apis/async-write-html-read-html.https.html. New failures: external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html, external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2027-01-01 15:50 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), on Windows, in 4.8 minutes.
 
-332 tests: 310 passed, 8 skipped, 3 expected failures, 5 known failures, 4 unsteady, 2 failed.
+332 tests: 310 passed, 8 skipped, 3 expected failures, 5 known failures, 1 flaky in Chromium, 1 unsteady, 2 less steady, 2 failed.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Chromium's own leak tests don't clearly show it: it failed in 0 of 1225 runs there in the last 14 days. Plain Chromium leaks too, but not shown to be as often and as much. Checked January 1, 2027.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Chromium's own leak tests don't clearly show it: it failed in 0 of 1225 runs there in the last 14 days. Plain Chromium leaks too, but not shown to be as often and as much. Checked January 1, 2027.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html`: **less steady** (FAIL PASS). Fails more often with this patch, or in a different way: 64 of 100 runs with the feature on, 48 of 100 with it off, 59 of 100 in plain Chromium. Checked January 1, 2027. These runs had other tests before it in the same browser, as in the checks. On its own it never failed, in 300 runs with the feature on and 300 with it off.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
@@ -78,17 +78,17 @@ Ran 2027-01-01 15:50 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-html-script-removal.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-write-html-read-html.https.html`: **less steady** (FAIL PASS). Fails more often with this patch, or in a different way: 83 of 100 runs with the feature on, 63 of 100 with it off, 59 of 100 in plain Chromium. Checked January 1, 2027. These runs had other tests before it in the same browser, as in the checks. On its own it never failed, in 300 runs with the feature on and 300 with it off.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
   +This is a testharness.js-based test.
-  +[FAIL] Verify write and read clipboard with scripts removed given text/html. The string &quot;&lt;script&gt;const a = 5;&lt;/script&gt;&quot; has been removed.
-  +  assert_equals: expected 1 but got 3
+  +[FAIL] Verify read and write of some text/html content
+  +  assert_equals: expected 1 but got 4
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 0 of 300 in plain Chromium. It counts until the next full run passes. Checked January 1, 2027.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
@@ -98,13 +98,13 @@ Ran 2027-01-01 15:50 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   +Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-write-html-read-html.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-html-script-removal.https.html`: **flaky in Chromium** (FAIL PASS). Fails now and then with or without this patch: 58 of 100 runs with the feature on, 69 of 100 with it off, 64 of 100 in plain Chromium. Checked January 1, 2027. These runs had other tests before it in the same browser, as in the checks. On its own it never failed, in 300 runs with the feature on and 300 with it off.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
   +This is a testharness.js-based test.
-  +[FAIL] Verify read and write of some text/html content
-  +  assert_equals: expected 1 but got 4
+  +[FAIL] Verify write and read clipboard with scripts removed given text/html. The string &quot;&lt;script&gt;const a = 5;&lt;/script&gt;&quot; has been removed.
+  +  assert_equals: expected 1 but got 3
   +Harness: the test ran to completion.</pre>
 
   </details>
@@ -504,41 +504,41 @@ Chromium's existing web_tests in the folders patch.json lists, with the feature 
 
 Ran 2027-01-01 15:53 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), on Windows, in 2.3 minutes.
 
-320 tests: 301 passed, 7 skipped, 3 expected failures, 5 known failures, 2 unsteady, 2 failed.
+320 tests: 301 passed, 7 skipped, 3 expected failures, 5 known failures, 1 unsteady, 1 less steady, 2 failed.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Chromium's own leak tests don't clearly show it: it failed in 0 of 1225 runs there in the last 14 days. Plain Chromium leaks too, but not shown to be as often and as much. Checked January 1, 2027.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Chromium's own leak tests don't clearly show it: it failed in 0 of 1225 runs there in the last 14 days. Plain Chromium leaks too, but not shown to be as often and as much. Checked January 1, 2027.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-write-html-read-html.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Differences from the expected output (- expected, + actual):
-  +This is a testharness.js-based test.
-  +[FAIL] Verify read and write of some text/html content
-  +  assert_equals: expected 1 but got 4
-  +Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/clipboard-apis/async-write-image-read-image.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-write-image-read-image.https.html`: **less steady** (FAIL PASS). Fails more often with this patch, or in a different way: 64 of 100 runs with the feature on, 51 of 100 with it off, 53 of 100 in plain Chromium. Checked January 1, 2027. These runs had other tests before it in the same browser, as in the checks. On its own it never failed, in 300 runs with the feature on and 300 with it off.
   <details><summary>Log excerpt</summary>
 
   <pre>Differences from the expected output (- expected, + actual):
   +This is a testharness.js-based test.
   +[FAIL] Verify write and read clipboard [image/png Blob]
   +  assert_equals: expected 1 but got 2
+  +Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/clipboard-apis/async-write-html-read-html.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 2 of 300 in plain Chromium. It counts until the next full run passes. Checked January 1, 2027.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Differences from the expected output (- expected, + actual):
+  +This is a testharness.js-based test.
+  +[FAIL] Verify read and write of some text/html content
+  +  assert_equals: expected 1 but got 4
   +Harness: the test ran to completion.</pre>
 
   </details>
