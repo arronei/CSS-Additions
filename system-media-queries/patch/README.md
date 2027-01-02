@@ -22,7 +22,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 846/846 proposal tests; web_tests: 62 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 2583 tests ran as expected, 115 didn't: 95 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStreamTrack-transfer-to-shared-and-service-workers.https.html, external/wpt/intersection-observer/cross-origin-tall-iframe-rendering.sub.html | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 2583 tests ran as expected, 115 didn't: 96 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Not passed: 2538 tests ran as expected (2456 passed, 82 didn't), 101 didn't: 84 of them also fail without the feature. New failures: external/wpt/mediacapture-streams/MediaStream-MediaElement-firstframe.https.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
