@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | Verified 2027-01-01: it applied, built, and passed 75 of 75 tests |
+| Status | Verified 2027-01-02: it applied, built, and passed 75 of 75 tests |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
